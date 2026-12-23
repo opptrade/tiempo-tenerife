@@ -1,0 +1,11 @@
+name: Datos del tiempo
+on:
+  workflow_dispatch:
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS -m 30 -o /dev/null -w '%{http_code} %{size_download}\n' https://datos.tenerife.es/api/meteo/latest/stations
+      - run: curl -sS -m 60 -L -o /dev/null -w '%{http_code} %{size_download}\n' https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/CAN
+      - run: curl -sS -m 60 -o /dev/null -w '%{http_code} %{size_download}\n' https://feeds.meteoalarm.org/api/v1/warnings/feeds-spain
+      - run: curl -sS -m 60 -w '\n%{http_code}\n' 'https://api.open-meteo.com/v1/forecast?latitude=28.27&longitude=-16.64&current=temperature_2m'
