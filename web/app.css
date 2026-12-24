@@ -1,9 +1,10 @@
 :root {
   color-scheme: light dark;
   --fondo: #eef2f5; --tarjeta: #fff; --hundido: #e6ecf0; --raya: #dde4ea;
-  --tinta: #13202b; --tinta2: #4d5f6e; --tinta3: #6a7b89;
+  --tinta: #13202b; --tinta2: #4d5f6e; --tinta3: #586977;
   --marca: #b4431f; --marca-suave: #f7e6de; --azul: #1f6fb2; --azul2: #8fbde3; --calor: #c2561f; --calor2: #7a8ea0;
   --sol: #eda21a; --luna: #7f8fb0; --nube: #a9b8c5; --nube2: #7f919f; --agua: #2f86d0; --nieve: #6fb2e6;
+  --s1: #1c62a3; --s2: #3f97e0; --s3: #c2561f; --s4: #7f5bc4;
   --bien: #1d7a4a; --medio: #8f6200; --mal: #b3302b;
   --barra: rgba(255, 255, 255, .84); --sombra: 0 1px 2px rgba(19, 32, 43, .05);
   --nav: calc(54px + env(safe-area-inset-bottom));
@@ -14,6 +15,7 @@
     --tinta: #edf3f7; --tinta2: #abbbc8; --tinta3: #8a9caa;
     --marca: #ff9466; --marca-suave: #3a2a26; --azul: #62abe8; --azul2: #376a94; --calor: #f08a4b; --calor2: #8296a8;
     --sol: #f7bd45; --luna: #c9d3ea; --nube: #b9c7d3; --nube2: #8496a5; --agua: #63b0f0; --nieve: #d5ebfb;
+    --s1: #58a3e8; --s2: #2a6cb6; --s3: #e0703a; --s4: #9678e0;
     --bien: #6fd09a; --medio: #f0c25c; --mal: #ff8d85;
     --barra: rgba(16, 27, 37, .84); --sombra: none;
   }
@@ -192,8 +194,8 @@ dialog::backdrop { background: rgba(5, 12, 20, .6); }
 .graf text { font-size: 10.5px; fill: var(--tinta2); } .graf text.fuerte { font-weight: 700; fill: var(--tinta); }
 .reja { stroke: var(--raya); stroke-width: .8; } .ref { stroke: var(--tinta3); stroke-width: 1; stroke-dasharray: 3 3; } .cursor[hidden] { display: none; } .cursor { stroke: var(--tinta2); stroke-width: 1; }
 .linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.linea.s1 { stroke: var(--azul); } .linea.s2 { stroke: var(--azul2); } .linea.s3 { stroke: var(--calor); } .linea.s4 { stroke: var(--calor2); } .barra.s1 { fill: var(--azul); }
-.leyenda .s1 { background: var(--azul); } .leyenda .s2 { background: var(--azul2); } .leyenda .s3 { background: var(--calor); } .leyenda .s4 { background: var(--calor2); }
+.linea.s1 { stroke: var(--s1); } .linea.s2 { stroke: var(--s2); } .linea.s3 { stroke: var(--s3); } .linea.s4 { stroke: var(--s4); } .barra.s1 { fill: var(--s1); }
+.leyenda .s1 { background: var(--s1); } .leyenda .s2 { background: var(--s2); } .leyenda .s3 { background: var(--s3); } .leyenda .s4 { background: var(--s4); }
 .graf output { position: absolute; top: -8px; right: 0; padding: 4px 10px; border-radius: 10px; font-size: .8125rem; background: var(--tinta); color: var(--fondo); pointer-events: none; }
 
 .rejilla-caja { overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
