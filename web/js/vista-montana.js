@@ -69,7 +69,7 @@ export async function montana(raiz, lugares) {
     if (!h) return;
     const marcas = [
       { id: 'pico', i: P.pico, tx: 152, dy: -14 }, { id: 'rambleta', i: P.pico + 2, tx: 160, dy: 14 },
-      { id: 'guajara', i: P.guajara, tx: 262, dy: -14 }, { id: 'pico-viejo', i: P.pico - 7, tx: 104, lado: 'izq', dy: -22 }, { id: 'canadas', i: 113, tx: 196, dy: 28 },
+      { id: 'guajara', i: P.guajara, tx: 262, dy: -14 }, { id: 'pico-viejo', i: P.pico - 7, tx: 114, lado: 'izq', dy: -24 }, { id: 'canadas', i: 113, tx: 196, dy: 28 },
     ].map(m => { const l = sitios.find(s => s.id === m.id), q = punto(m.id); return { ...m, nombre: l.nombre, alt: l.alt, temp: q?.temp, viento: q?.viento }; });
     if (!marcas.some(m => m.id === lugar.id)) {
       const izq = lugar.id === 'altavista';
@@ -142,7 +142,7 @@ export function calimaHTML(a) {
   const s = a.time.map((t, i) => ({ t, v: a.dust[i] })).filter(x => x.t > ahora() - 1800 && x.t < ahora() + 72 * 3600 && ok(x.v)), pico = s.reduce((m, x) => (x.v > m.v ? x : m), { v: 0 });
   if (pico.v < 50) return '';
   const ini = s.find(x => x.v >= 50), yaEsta = s[0].v >= 50, fin = s.slice(s.indexOf(ini)).find(x => x.v < 50);
-  return `<div class="aviso calima"><b>${calima(pico.v)} ${yaEsta ? 'ahora' : `desde ${dia(ini.t).toLowerCase()} a las ${hora(ini.t)}`}</b><small>Máximo de ${Math.round(pico.v / 10) * 10} µg/m³ de polvo ${dia(pico.t).toLowerCase()} a las ${hora(pico.t)}${fin ? `. Baja ${dia(fin.t).toLowerCase()}` : ''}. Modelo CAMS de Copernicus, no es un aviso oficial.</small></div>`;
+  return `<div class="aviso calima"><b>${calima(pico.v)} ${yaEsta ? 'ahora' : `desde ${dia(ini.t).toLowerCase()} a las ${hora(ini.t)}`}</b><small>Máximo de ${Math.round(pico.v / 10) * 10} µg/m³ de polvo ${dia(pico.t).toLowerCase()} a las ${hora(pico.t)}${fin ? `. Se va notando menos ${dia(fin.t, false).toLowerCase().replace(/^(?!hoy|mañana)/, 'el ')}` : ''}. Modelo CAMS de Copernicus, no es un aviso oficial.</small></div>`;
 }
 function acuerdo(dt, dv) {
   if (dt <= 3 && dv <= 25) return '<b class="bien">Modelos de acuerdo.</b>';
@@ -160,7 +160,7 @@ function detalle(hs, l) {
       <p class="nota">Cada columna: temperatura, sensación, viento medio y rachas en km/h${hayNieve ? ', y lluvia o nieve' : ''}.</p>`, { extra: `${l.nombre}, ${miles(l.alt)} m` })
     + ventanasHTML(hs, l) + dias(hs, l)
     + tarjeta('Viento, 48 h', grafica({ t, uni: 'km/h', series: [{ nombre: 'Rachas', v: dos.map(h => h.racha * 3.6), clase: 's2' }, { nombre: 'Viento medio', v: dos.map(h => h.viento * 3.6), clase: 's1' }], min: 0 }), { extra: 'km/h' })
-    + tarjeta('Temperatura, 48 h', grafica({ t, uni: '°C', series: [{ nombre: 'Temperatura', v: dos.map(h => h.temp), clase: 's3' }, { nombre: 'Sensación', v: dos.map(h => h.sensacion), clase: 's4' }], refs: [{ v: 0, nombre: '0 °C' }] }), { extra: '°C' })
+    + tarjeta('Temperatura, 48 h', grafica({ t, uni: '°C', series: [{ nombre: 'Temperatura', v: dos.map(h => h.temp), clase: 's3' }, { nombre: 'Sensación', v: dos.map(h => h.sensacion), clase: 's4' }], refs: [{ v: 0, nombre: '' }] }), { extra: '°C' })
     + cieloNocturno(hs);
 }
 
@@ -169,8 +169,8 @@ function ventanasHTML(hs, l) {
   const lim = limites(), v = M.ventanas(hs.slice(0, 96), { racha: lim.racha / 3.6, sensacion: lim.sensacion }, esDeDia);
   const ajuste = (k, texto) => `<div class="ajuste"><span>${texto}</span><button data-limite="${k}:-1" aria-label="Bajar el límite">−</button><button data-limite="${k}:1" aria-label="Subir el límite">+</button></div>`;
   return tarjeta('Mejores horas para subir', `${v.length ? `<ul class="ventanas">${v.slice(0, 4).map(t => {
-    const r = Math.max(...t.horas.map(h => h.racha)), s = Math.min(...t.horas.map(h => h.sensacion));
-    return `<li><b>${dia(t.desde)}</b><span>${hora(t.desde - 3600 < hs[0].time ? hs[0].time : t.desde)} a ${hora(t.hasta)}</span><small>rachas hasta ${kmh(r)} km/h, sensación mínima ${grados(s)}</small></li>`;
+    const r = Math.max(...t.horas.map(h => h.racha)), s = Math.min(...t.horas.map(h => h.sensacion)), p = pegas(t.desde, t.hasta);
+    return `<li><b>${dia(t.desde)}</b><span>${hora(t.desde - 3600 < hs[0].time ? hs[0].time : t.desde)} a ${hora(t.hasta)}</span><small>rachas hasta ${kmh(r)} km/h, sensación mínima ${grados(s)}</small>${p.length ? `<small class="pega">Ojo: ${p.join(' y ')}</small>` : ''}</li>`;
   }).join('')}</ul>` : `<p class="vacio-corto">En los próximos 4 días no hay 3 horas de luz seguidas que cumplan tus límites en ${l.nombre}.</p>`}
     <div class="ajustes">${ajuste('racha', `Rachas de menos de <b>${lim.racha} km/h</b>`)}${ajuste('sensacion', `Sensación de más de <b>${grados(lim.sensacion)}</b>`)}</div>
     <p class="nota">Horas de luz, sin lluvia y fuera de la nube. Es una ayuda para planear, no una garantía: mira también los avisos y si el teleférico y los senderos están abiertos.</p>`, { extra: l.nombre, id: 'ventanas' });
@@ -198,8 +198,8 @@ function cieloNocturno(hs) {
     const { ocaso } = ortoOcaso(ahora() + n * 86400 - (n === 0 && new Date().getUTCHours() < 7 ? 86400 : 0), LAT, LON), { orto } = ortoOcaso(ocaso + 43200, LAT, LON);
     const x = hs.filter(h => h.time > ocaso + 4800 && h.time < orto - 4800);
     if (x.length < 3) continue;
-    const nub = x.reduce((s, h) => s + (h.dentro * 2 >= h.modelos ? 100 : h.nubesEncima ?? 100), 0) / x.length, lu = luna((ocaso + orto) / 2);
-    noches.push(`<li><b>${noches.length ? dia(ocaso) : 'Esta noche'}</b><span>${nub < 20 ? 'Cielo limpio' : nub < 55 ? 'Con nubes a ratos' : 'Tapado'}</span><small>${lu.nombre}, ${Math.round(lu.iluminada * 100)} % iluminada. Viento de hasta ${kmh(Math.max(...x.map(h => h.viento)))} km/h</small></li>`);
+    const nub = x.reduce((s, h) => s + (h.dentro * 2 >= h.modelos ? 100 : h.nubesEncima ?? 100), 0) / x.length, lu = luna((ocaso + orto) / 2), polvo = polvoMax(ocaso, orto);
+    noches.push(`<li><b>${noches.length ? dia(ocaso) : 'Esta noche'}</b><span>${nub < 55 && polvo >= 50 ? 'Sin muchas nubes, pero con calima' : nub < 20 ? 'Cielo limpio' : nub < 55 ? 'Con nubes a ratos' : 'Tapado'}</span><small>${lu.nombre}, ${Math.round(lu.iluminada * 100)} % iluminada. Viento de hasta ${kmh(Math.max(...x.map(h => h.viento)))} km/h</small></li>`);
   }
   const s = ortoOcaso(ahora(), LAT, LON);
   return tarjeta('Sol y noche', `<div class="sol"><span>Amanece <b>${hora(s.orto)}</b></span><span>Anochece <b>${hora(s.ocaso)}</b></span></div><ul class="ventanas">${noches.join('')}</ul>`);
@@ -221,8 +221,21 @@ const fila = (n, alt, t, u) => `<div class="medida"><div><b>${n}</b><small>${mil
 export function avisosHTML(a, zonas) {
   const n = { yellow: 'amarillo', orange: 'naranja', red: 'rojo' };
   const l = (a?.avisos ?? []).filter(x => seg(x.hasta) > ahora() && (!zonas || x.zonas.some(z => zonas.some(q => z.endsWith(q)))));
-  return l.map(x => `<details class="aviso ${x.nivel}"><summary><b>${esc(x.titulo.replace(/ de nivel \w+$/, ''))}, nivel ${n[x.nivel]}</b><small>${dia(seg(x.desde))} ${hora(seg(x.desde))} a ${dia(seg(x.hasta))} ${hora(seg(x.hasta) + 1)}</small></summary><p>${esc(x.texto)}</p><small>${esc(x.zonas.join(', '))}. Fuente: AEMET</small></details>`).join('');
+  return l.map(x => `<details class="aviso ${x.nivel}"><summary><b>${esc(x.titulo.replace(/ de nivel \w+$/, ''))}, nivel ${n[x.nivel]}</b><small>${esc(x.zonas.map(z => z.replace(/ de Tenerife$/, '')).join(', '))}. ${tramo(seg(x.desde), seg(x.hasta) + 1)}</small></summary><p>${esc(x.texto)}</p><small>Fuente: AEMET</small></details>`).join('');
 }
+
+// Avisos y calima que coinciden con un rato concreto.
+function pegas(desde, hasta) {
+  const a = (estado.avisos?.avisos ?? []).filter(x => seg(x.desde) < hasta && seg(x.hasta) > desde).map(x => `aviso de ${esc(x.titulo.replace(/^Aviso (de |por )?/i, '').replace(/ de nivel \w+$/, '').toLowerCase())} en ${esc(x.zonas.map(z => z.replace(/ de Tenerife$/, '')).join(', '))}`);
+  const polvo = polvoMax(desde, hasta);
+  if (polvo >= 50) a.push(`${calima(polvo).toLowerCase()} (${Math.round(polvo / 10) * 10} µg/m³)`);
+  return [...new Set(a)];
+}
+function polvoMax(desde, hasta) {
+  const a = estado.aire;
+  return a ? Math.max(0, ...a.time.map((t, i) => (t >= desde && t <= hasta && ok(a.dust[i]) ? a.dust[i] : 0))) : 0;
+}
+const tramo = (a, b) => (clave(a) === clave(b) ? `${dia(a)} de ${hora(a)} a ${hora(b)}` : `De ${dia(a).toLowerCase()} ${hora(a)} a ${dia(b).toLowerCase()} ${hora(b)}`);
 
 function boletinHTML(b) {
   if (!b) return '';

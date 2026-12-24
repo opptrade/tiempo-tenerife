@@ -1,0 +1,78 @@
+Agencia Estatal de Meteorología
+
+Predicción para el Teide
+
+Día 23 de diciembre de 2026 a las 17:18 hora oficial
+
+1.- Tiempo pasado (24 horas previas a las 09:00 hora oficial del 23 de diciembre de 2026)
+
+Poco nuboso o despejado en cotas altas, con nubosidad baja al norte en medianías y cotas
+bajas.
+
+Viento moderado del este.
+
+                                                                           Min              Max               Pcp
+Izaña (2371 m)                                                             6.2              15.3               0.0
+Cañadas Parador (2150 m)                                                   7.3              18.0               0.0
+
+2.- Pronóstico para el día 24 (jueves)
+Estado del cielo: Poco nuboso o despejado, con nubes bajas en medianías del norte y el
+oeste.
+Precipitaciones: No se esperan.
+Tormentas: No se esperan.
+Viento: Moderado de componente este, con intervalos de fuerte en cotas altas y zonas
+expuestas, donde podrán soplar rachas muy fuertes, especialmente hacia el final del día,
+cuando tenderá a girar a sur y sureste.
+Viento en la atmósfera libre a 1500 m: E 40 km/h
+Viento en la atmósfera libre a 3000 m: E 35 km/h
+
+Temperaturas: Mínimas con pocos cambios. Máximas en ligero o moderado ascenso.
+
+Temperatura y sensación térmica (ST) en C: min (ST) max (ST)
+
+                                                                           Min          (ST Min)              Max              (ST Max)
+Teide (3715 m)                                                              4               ( 1)                5               ( -2)
+Izaña (2371 m)                                                              7               ( 2)                13              ( 13)
+Teleférico (2356 m)                                                         6               ( 4)                13              ( 13)
+
+Altitud de la isoterma de 0 ºC en la atmósfera libre: 4300 m
+Altitud de la isoterma de -10 ºC en la atmósfera libre: 5900 m
+
+3.- Pronóstico para el día 25 (viernes)
+Estado del cielo: Despejado. Periodos de visibilidad reducida por calima.
+Precipitaciones: No se esperan.
+Tormentas: No se esperan.
+
+            AEMET: autorizado el uso de la información y su reproducción citando AEMET como autora de la misma
+                 Están a su disposición las predicciones nacionales, autonómicas y provinciales, de montaña y nivológicas de
+             AEMET en www.aemet.es, así como la predicción por localidades para las capitales de todos los municipios españoles
+                                             con alcance hasta siete días en la Web de AEMET.
+Temperaturas: En moderado descenso.
+Viento: Flojo o moderado de componentes este y sur, ocasionalmente fuerte en zonas
+expuestas, donde se podrán producir rachas muy fuertes.
+
+4.- Pronóstico para el día 26 (sábado)
+Estado del cielo: Poco nuboso o despejado. Periodos de visibilidad reducida por calima.
+Precipitaciones: No se esperan.
+Tormentas: No se esperan.
+Temperaturas: Sin cambios o en ligero descenso.
+Viento: Moderado de componente este, con intervalos de fuerte en cotas altas y zonas
+expuestas, donde no se descartan rachas muy fuertes.
+
+5.- Pronóstico para el día 27 (domingo)
+Estado del cielo: Poco nuboso o despejado, con algunas nubes bajas al norte en medianías.
+Calima en remisión.
+Precipitaciones: No se esperan.
+Tormentas: No se esperan.
+Temperaturas: Con pocos cambios.
+Viento: Flojo o moderado del noreste, ocasionalmente fuerte en cotas altas y zonas
+expuestas.
+
+
+
+
+           AEMET: autorizado el uso de la información y su reproducción citando AEMET como autora de la misma
+                Están a su disposición las predicciones nacionales, autonómicas y provinciales, de montaña y nivológicas de
+            AEMET en www.aemet.es, así como la predicción por localidades para las capitales de todos los municipios españoles
+                                            con alcance hasta siete días en la Web de AEMET.
+

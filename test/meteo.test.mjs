@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as m from '../js/meteo.js';
+import * as m from '../web/js/meteo.js';
 
 test('mediana ignora huecos', () => { assert.equal(m.median([null, 3, 1, undefined, 2]), 2); assert.equal(m.median([null]), null); });
 test('dirección cruza el norte', () => { assert.equal(m.meanDirection([350, 10]), 0); assert.equal(m.meanDirection([0, 180]), null); });

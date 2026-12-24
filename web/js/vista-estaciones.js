@@ -4,7 +4,7 @@ import { ok, ahora, seg, hace, miles, deci, kmh, mm, flecha, grafica, fallo, car
 const MEDIDAS = {
   temp: { nombre: 'Temperatura', v: e => e.temp, txt: v => `${deci(v)}°`, uni: '' },
   viento: { nombre: 'Viento', v: e => e.viento, txt: v => kmh(v), uni: ' km/h' },
-  lluvia: { nombre: 'Lluvia 24 h', v: e => e.lluvia24, txt: v => mm(v), uni: ' mm' },
+  lluvia: { nombre: 'Lluvia', v: e => e.lluvia24, txt: v => mm(v), uni: ' mm' },
   hum: { nombre: 'Humedad', v: e => e.hum, txt: v => Math.round(v), uni: ' %' },
 };
 const TRAMOS = { todas: ['Todas', 0, 9999], alta: ['Más de 1.500 m', 1500, 9999], media: ['500 a 1.500 m', 500, 1500], costa: ['Menos de 500 m', 0, 500] };
@@ -18,7 +18,7 @@ export async function estaciones(raiz) {
     const s = iz.serie.slice(-24);
     lista.push({ id: 'izana', nombre: 'Izaña', municipio: 'La Orotava', alt: 2371, t: u.t, temp: u.temp, hum: u.hum, viento: u.viento, dir: u.dir, racha: u.racha, lluvia24: s.length > 20 ? s.reduce((a, x) => a + (x.lluvia ?? 0), 0) : null, min: Math.min(...s.map(x => x.temp).filter(ok)), max: Math.max(...s.map(x => x.temp).filter(ok)), vientoMax: Math.max(...s.map(x => x.viento).filter(ok)), serie: s.map(x => [x.t, x.temp]), fuente: 'AEMET' });
   }
-  (ob ?? []).forEach((o, i) => { if (ahora() - o.ultima.time < 10800) lista.push({ id: o.id, nombre: `Observatorio del Teide ${i + 1}`, municipio: 'Izaña', alt: 2400, t: new Date(o.ultima.time * 1000).toISOString(), ...o.ultima, serie: o.serie.filter((_, k) => k % 4 === 0).map(x => [new Date(x.time * 1000).toISOString(), x.temp]), fuente: 'Instituto de Astrofísica de Canarias' }); });
+  (ob ?? []).forEach((o, i) => { if (ahora() - o.ultima.time < 10800) lista.push({ id: o.id, nombre: `Observatorio ${i + 1}`, municipio: 'Izaña', alt: 2400, t: new Date(o.ultima.time * 1000).toISOString(), ...o.ultima, serie: o.serie.filter((_, k) => k % 4 === 0).map(x => [new Date(x.time * 1000).toISOString(), x.temp]), fuente: 'Instituto de Astrofísica de Canarias' }); });
   if (!lista.length) { raiz.innerHTML = fallo('No hay datos recientes de las estaciones. Se vuelven a pedir cada 20 minutos.'); return; }
   let medida = D.preferencia('medida', 'temp'), tramo = 'todas', orden = 'alt';
 
