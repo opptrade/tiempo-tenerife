@@ -102,7 +102,7 @@ export function enAltitud(runs, i, z, cal, horaUTC) {
   const dentro = c('dentro').filter(Boolean).length;
   const tw = bulboHumedo(temp, rh);
   const h = {
-    z, temp, viento, rh, precip, modelos: filas.length,
+    z, temp, viento, rh, precip, modelos: filas.length, cuales: c('model'),
     rangoTemp: range(c('t')).map(x => x + dT), rangoViento: range(c('v'))?.map(ajV) ?? null,
     dir: meanDirection(c('dir')), racha: ok(viento) ? viento * (cal?.racha ?? 1.4) : null,
     sensacion: sensacion(temp, viento), nubesEncima: median(c('encima')), dentro,
@@ -207,6 +207,23 @@ export function ventanas(horas, limites, esDeDia) {
     else tramo = null;
   }
   return out.filter(t => t.horas.length >= 3);
+}
+
+// Cómo viene un día para subir, con los límites elegidos. Solo cuentan las horas de luz.
+// Devuelve bueno, ratos o malo, y qué lo estropea, de más a menos horas.
+export function juicio(horas, limites, esDeDia) {
+  const luz = horas.filter(h => esDeDia(h.time));
+  if (luz.length < 3) return null;
+  const pasa = {
+    racha: h => h.racha > limites.racha, frio: h => h.sensacion < limites.sensacion, tormenta: h => h.tormenta * 2 >= h.modelos,
+    lluvia: h => h.precip >= 0.1, nube: h => h.dentro * 2 >= h.modelos,
+  };
+  const motivos = Object.entries(pasa).map(([que, f]) => ({ que, horas: luz.filter(f).length })).filter(m => m.horas).sort((a, b) => b.horas - a.horas);
+  const v = ventanas(luz, limites, esDeDia).sort((a, b) => b.horas.length - a.horas.length)[0] ?? null, buenas = luz.filter(h => !Object.values(pasa).some(f => f(h))).length;
+  return {
+    nivel: v && buenas >= luz.length * 0.75 ? 'bueno' : v ? 'ratos' : 'malo', motivos, ventana: v,
+    racha: Math.max(...luz.map(h => h.racha)), sensacion: Math.min(...luz.map(h => h.sensacion)),
+  };
 }
 
 // Nieve en tramos de 6 h. La precipitación de una hora es la acumulada en la hora anterior a su marca.

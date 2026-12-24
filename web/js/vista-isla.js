@@ -3,7 +3,7 @@ import * as W from './meteo.js';
 import { alturaSol, ortoOcaso } from './astro.js';
 import { avisosHTML, calima, calimaHTML } from './vista-montana.js';
 import {
-  $, ok, ahora, seg, hora, h2, dia, hace, miles, grados, deci, kmh, mm, rumboLargo, flecha, icono, TEXTO, grafica, tarjeta, fallo, cargando, clave,
+  $, ok, ahora, seg, hora, h2, dia, hace, miles, grados, deci, kmh, mm, rumboLargo, flecha, icono, TEXTO, grafica, tarjeta, plegable, cifras, nivelRacha, fallo, cargando, clave,
 } from './ui.js';
 
 const ZONAS_AVISO = { 'santa-cruz': ['Área metropolitana de Tenerife'], 'la-laguna': ['Área metropolitana de Tenerife'], norte: ['Norte de Tenerife'], sur: ['Este, sur y oeste de Tenerife'], montana: ['Norte de Tenerife', 'Este, sur y oeste de Tenerife'] };
@@ -81,27 +81,46 @@ function cuerpo(l, sup, est, av, ai, ma, har) {
     hs = hs.map((h, i) => ({ ...h, temp: h.temp + dif * Math.exp(-i / 5), feels: ok(h.feels) ? h.feels + dif * Math.exp(-i / 5) : h.feels }));
   }
   const h = hs[0], dias = W.daily(hs), dos = hs.slice(0, 48), deDia = t => alturaSol(t - 1800, l.lat, l.lon) > -1;
-  const lo = Math.min(...dias.map(d => d.min)), hi = Math.max(...dias.map(d => d.max)), p = v => (v - lo) / Math.max(1, hi - lo) * 100;
   const s = ortoOcaso(t0, l.lat, l.lon), ia = ai ? ai.time.findIndex(t => t >= t0 - 1800) : -1;
   const uv = ai ? Math.max(0, ...ai.uv_index.filter((u, i) => ok(u) && clave(ai.time[i]) === clave(t0))) : null;
   const im = ma ? ma.time.findIndex(t => t >= t0 - 1800) : -1;
   const hp = har?.puntos?.[l.id], hi24 = har ? har.horas.map(seg).map((t, i) => (t > t0 && t < t0 + 86400 ? i : -1)).filter(i => i >= 0) : [];
   const maxH = k => (hp && hi24.length ? Math.max(...hi24.map(i => hp[k][i] ?? 0)) : null);
   const proxima = dos.slice(0, 24).find(x => x.precip >= 0.1 && x.wetVotes * 2 >= x.rainModels);
-  return `<div class="ahora isla">${`<div class="cabeza">${icono(h.condition, deDia(h.time), 66)}<div><p class="grande">${grados(h.temp)}</p><p class="frase">${TEXTO[h.condition] ?? ''}</p></div></div>`}
+  const hoy = dias[0], ll24 = W.lluviaPorModelo(sup.datos, t0 - 1800, t0 + 82800);
+  return `<div class="ahora isla"><div class="cabeza">${icono(h.condition, deDia(h.time), 92)}<div><p class="grande">${grados(h.temp)}</p><p class="frase">${TEXTO[h.condition] ?? ''}</p></div></div>
       <p class="lead">${proxima ? (proxima === h ? 'Los modelos ven lluvia a esta hora.' : `Lluvia posible hacia las ${hora(proxima.time)}${dia(proxima.time) === 'Hoy' ? '' : ' de mañana'}.`) : 'Sin lluvia a la vista en 24 horas.'}</p>
-      <dl class="datos"><div><dt>Sensación</dt><dd>${grados(h.feels)}</dd></div><div><dt>Viento</dt><dd>${kmh(h.wind)}<small> km/h</small> ${flecha(h.dir)}</dd><p>del ${rumboLargo(h.dir) || 'variable'}</p></div><div><dt>Rachas</dt><dd>${kmh(h.gust)}<small> km/h</small></dd></div>
-      <div><dt>Humedad</dt><dd>${ok(h.humidity) ? Math.round(h.humidity) : '–'}<small> %</small></dd></div>${ok(uv) ? `<div><dt>UV máximo hoy</dt><dd>${Math.round(uv)}</dd><p>${uvTexto(Math.round(uv))}</p></div>` : ''}${ia >= 0 ? `<div><dt>Calima</dt><dd class="texto">${calima(ai.dust[ia]) ?? '–'}</dd><p>${ok(ai.dust[ia]) ? Math.round(ai.dust[ia]) + ' µg/m³ de polvo' : ''}</p></div>` : ''}</dl></div>
+      ${cifras([
+    ['Lluvia 24 h', ll24.mm >= 0.1 ? mm(ll24.mm) : 'No', ll24.mm >= 0.1 ? 'mm' : '', `${ll24.votos} de ${ll24.modelos} modelos`],
+    ['Viento', `${kmh(h.wind)}${flecha(h.dir, 15)}`, 'km/h', rumboLargo(h.dir) ? `del ${rumboLargo(h.dir)}` : ''],
+    ['Rachas', kmh(h.gust), 'km/h', '', `con-color r${nivelRacha(h.gust)}`],
+    ['Sensación', grados(h.feels), '', `quedan hoy ${grados(hoy.min)} a ${grados(hoy.max)}`],
+  ])}
+      <dl class="datos"><div><dt>Humedad</dt><dd>${ok(h.humidity) ? Math.round(h.humidity) : '–'}<small> %</small></dd></div>${ok(uv) ? `<div><dt>UV máximo hoy</dt><dd>${Math.round(uv)}</dd><p>${uvTexto(Math.round(uv))}</p></div>` : ''}${ia >= 0 ? `<div><dt>Calima</dt><dd class="texto">${calima(ai.dust[ia]) ?? '–'}</dd><p>${ok(ai.dust[ia]) ? Math.round(ai.dust[ia]) + ' µg/m³ de polvo' : ''}</p></div>` : ''}</dl></div>
     ${avisosHTML(av, ZONAS_AVISO[l.id] ?? ZONAS_AVISO[l.zona])}${calimaHTML(ai)}
-    ${e ? tarjeta('Medido cerca', `<div class="medidas"><div class="medida"><div><b>${e.nombre}</b><small>${miles(e.alt)} m, a ${deci(e.km)} km</small></div><span>${deci(e.temp)}°</span><span>${kmh(e.viento)} <small>km/h</small> ${flecha(e.dir, 12)}</span><span>${ok(e.lluvia24) ? mm(e.lluvia24) : '–'}<small> mm 24 h</small></span></div></div>`, { extra: hace(seg(e.t)) }) : ''}
     ${tarjeta('Hora a hora', `${tira(dos, deDia, true)}`)}
-    ${tarjeta('Próximos días', `<div class="dias">${dias.filter(d => d.complete || d.key === clave(t0)).slice(0, 8).map(d => `<details><summary class="d"><b>${dia(d.hours[0].time, true)}</b>${icono(d.precip >= 0.5 && !['tormenta', 'nieve'].includes(d.condition) ? (d.precip > 12 ? 'lluvia-fuerte' : d.precip > 2 ? 'lluvia' : 'llovizna') : d.condition, true, 28)}<span class="pr">${d.precip >= 0.1 ? mm(d.precip) + ' mm' : ''}</span><span class="mi">${grados(d.min)}</span><i class="barra-t"><i style="left:${p(d.min)}%;right:${100 - p(d.max)}%"></i></i><span class="ma">${grados(d.max)}</span><span class="ra r${Math.min(4, Math.floor(d.gust * 3.6 / 25))}">${kmh(d.gust)}</span></summary>${tira(d.hours, deDia)}</details>`).join('')}</div><p class="nota">Toca un día para verlo por horas. El último número es la racha máxima en km/h.</p>`)}
-    ${dos.some(x => x.precip >= 0.1) ? tarjeta('Lluvia, 48 h', grafica({ t: dos.map(x => x.time), barras: true, min: 0, uni: 'mm', formato: v => deci(v), series: [{ nombre: 'Lluvia', v: dos.map(x => x.precip), clase: 's1' }] }), { extra: 'mm por hora' }) : ''}
-    ${hp ? tarjeta('AEMET en alta resolución', `<dl class="datos tres"><div><dt>Racha máxima</dt><dd>${tramo(maxH('racha'), 10)}<small> km/h</small></dd></div><div><dt>Lluvia en 1 hora</dt><dd class="${maxH('lluvia') < 0.5 ? 'texto' : ''}">${maxH('lluvia') < 0.5 ? '&lt; 0,5 mm' : deci(maxH('lluvia')) + '<small> mm</small>'}</dd></div><div><dt>Temperatura</dt><dd>${grados(Math.min(...hi24.map(i => hp.temp[i])))} a ${grados(maxH('temp'))}</dd></div></dl><p class="nota">Modelo HARMONIE-AROME de 2,5 km, próximas 24 horas. AEMET lo publica por tramos, así que son valores aproximados. © AEMET.</p>`) : ''}
+    ${proximos(dias, sup.datos, deDia, t0)}
+    <h2 class="apartado">Más información</h2>
+    ${e ? plegable('Medido cerca', `${e.nombre}: ${deci(e.temp)}° y viento de ${kmh(e.viento)} km/h, ${hace(seg(e.t))}`, `<div class="medidas"><div class="medida"><div><b>${e.nombre}</b><small>${miles(e.alt)} m, a ${deci(e.km)} km</small></div><span>${deci(e.temp)}°</span><span>${kmh(e.viento)} <small>km/h</small> ${flecha(e.dir, 12)}</span><span>${ok(e.lluvia24) ? mm(e.lluvia24) : '–'}<small> mm 24 h</small></span></div></div>`) : ''}
+    ${dos.some(x => x.precip >= 0.1) ? plegable('Lluvia, 48 horas', `Hasta ${deci(Math.max(...dos.map(x => x.precip ?? 0)))} mm en una hora`, grafica({ t: dos.map(x => x.time), barras: true, min: 0, uni: 'mm', formato: v => deci(v), series: [{ nombre: 'Lluvia', v: dos.map(x => x.precip), clase: 's1' }] }) + '<p class="nota">Milímetros por hora.</p>') : ''}
+    ${hp ? plegable('AEMET en alta resolución', `Próximas 24 h: ${grados(Math.min(...hi24.map(i => hp.temp[i])))} a ${grados(maxH('temp'))}, rachas de ${tramo(maxH('racha'), 10)} km/h`, `<dl class="datos tres"><div><dt>Racha máxima</dt><dd>${tramo(maxH('racha'), 10)}<small> km/h</small></dd></div><div><dt>Lluvia en 1 hora</dt><dd class="${maxH('lluvia') < 0.5 ? 'texto' : ''}">${maxH('lluvia') < 0.5 ? '&lt; 0,5 mm' : deci(maxH('lluvia')) + '<small> mm</small>'}</dd></div><div><dt>Temperatura</dt><dd>${grados(Math.min(...hi24.map(i => hp.temp[i])))} a ${grados(maxH('temp'))}</dd></div></dl><p class="nota">Modelo HARMONIE-AROME de 2,5 km, próximas 24 horas. AEMET lo publica por tramos, así que son valores aproximados. © AEMET.</p>`) : ''}
     ${im >= 0 ? mar(l, ma, im) : ''}
-    ${ai && ai.dust.some(ok) ? tarjeta('Calima, próximos días', grafica({ t: ai.time.slice(ia, ia + 96), min: 0, max: Math.max(50, ...ai.dust.slice(ia, ia + 96).filter(ok)), cada: 24, uni: 'µg/m³', series: [{ nombre: 'Polvo', v: ai.dust.slice(ia, ia + 96), clase: 's3' }] }) + '<p class="nota">Polvo sahariano cerca del suelo, modelo CAMS de Copernicus. Desde unos 50 µg/m³ se suele notar.</p>', { extra: 'µg/m³' }) : ''}
-    ${tarjeta('Sol', `<div class="sol"><span>Amanece <b>${hora(s.orto)}</b></span><span>Anochece <b>${hora(s.ocaso)}</b></span></div>`)}
+    ${ai && ai.dust.some(ok) ? plegable('Calima, próximos días', `${calima(ai.dust[ia]) ?? 'Sin dato'} ahora, ${calima(Math.max(...ai.dust.slice(ia, ia + 96).filter(ok))).toLowerCase()} como máximo en 4 días`, grafica({ t: ai.time.slice(ia, ia + 96), min: 0, max: Math.max(50, ...ai.dust.slice(ia, ia + 96).filter(ok)), cada: 24, uni: 'µg/m³', series: [{ nombre: 'Polvo', v: ai.dust.slice(ia, ia + 96), clase: 's3' }] }) + '<p class="nota">Polvo sahariano cerca del suelo, modelo CAMS de Copernicus. Desde unos 50 µg/m³ se suele notar.</p>') : ''}
+    ${plegable('Sol', `Amanece a las ${hora(s.orto)} y anochece a las ${hora(s.ocaso)}`, `<div class="sol"><span>Amanece <b>${hora(s.orto)}</b></span><span>Anochece <b>${hora(s.ocaso)}</b></span></div>`)}
     <p class="pie">Mediana de ${h.models} modelos, vía Open-Meteo. Descargada ${hace(sup.bajado / 1000)}${sup.viejo ? ', sin conexión ahora' : ''}.</p>`;
+}
+const SEGUROS = 5;
+function proximos(dias, runs, deDia, t0) {
+  const ds = dias.filter(d => d.complete || d.key === clave(t0)).slice(0, 10), ult = ds.at(-1);
+  const lo = Math.min(...ds.map(d => d.min)), hi = Math.max(...ds.map(d => d.max)), p = v => (v - lo) / Math.max(1, hi - lo) * 100;
+  return tarjeta(`Próximos ${ds.length} días`, `<div class="dias">${ds.map((d, i) => {
+    const ll = W.lluviaPorModelo(runs, d.hours[0].time, d.hours.at(-1).time), pr = Math.max(ll.mm ?? 0, d.precip);
+    const c = pr >= 0.5 && !['tormenta', 'nieve'].includes(d.condition) ? (pr > 12 ? 'lluvia-fuerte' : pr > 2 ? 'lluvia' : 'llovizna') : d.condition;
+    const agua = pr >= 0.5 ? `${mm(pr)} mm (${ll.votos}/${ll.modelos})` : ll.votos * 4 >= ll.modelos ? `Lluvia posible (${ll.votos}/${ll.modelos})` : ll.votos ? 'Lluvia poco probable' : 'Sin lluvia';
+    return `${i === SEGUROS ? '<p class="tendencia">A partir de aquí es solo una tendencia</p>' : ''}<details${i >= SEGUROS ? ' class="lejos"' : ''}><summary class="dd"><b>${dia(d.hours[0].time, true)}</b>${icono(c, true, 34)}
+      <span class="que"><strong>${TEXTO[c] ?? ''}</strong><small${pr >= 0.5 ? ' class="agua"' : ''}>${agua}</small><i class="barra-t"><i style="left:${p(d.min)}%;right:${100 - p(d.max)}%"></i></i></span>
+      <span class="ra r${nivelRacha(d.gust)}" title="Racha máxima">${kmh(d.gust)}</span><span class="tt"><b>${grados(d.max)}</b><small>${grados(d.min)}</small></span></summary>${tira(d.hours, deDia)}</details>`;
+  }).join('')}</div><p class="nota">El número en color es la racha máxima en km/h, y a la derecha van la máxima y la mínima. Entre paréntesis, cuántos modelos ven lluvia. Toca un día para verlo por horas. Hoy se cuenta con ${dias[0].hours[0].models} modelos; el último día, con ${ult.models}.</p>`);
 }
 const tramo = (v, a) => (ok(v) ? `${Math.round(v - a / 2)}–${Math.round(v + a / 2)}` : '–');
 
@@ -115,6 +134,6 @@ function mar(l, m, i) {
     if (n[k] < n[k - 1] && n[k] <= n[k + 1]) mareas.push(['Bajamar', m.time[k] + dx * 3600]);
   }
   const fut = mareas.filter(x => x[1] > ahora()).slice(0, 4);
-  return tarjeta('Mar', `<dl class="datos tres"><div><dt>Olas</dt><dd>${deci(m.wave_height[i])}<small> m</small> ${flecha(m.wave_direction[i])}</dd><p>cada ${ok(m.wave_period[i]) ? Math.round(m.wave_period[i]) : '–'} s</p></div><div><dt>Agua</dt><dd>${deci(m.sea_surface_temperature[i], 0)}°</dd></div><div><dt>Máximo en 24 h</dt><dd>${deci(Math.max(...m.wave_height.slice(i, i + 24).filter(ok)))}<small> m</small></dd></div></dl>
+  return plegable('Mar', `Olas de ${deci(m.wave_height[i])} m, agua a ${deci(m.sea_surface_temperature[i], 0)}°${fut[0] ? `, ${fut[0][0].toLowerCase()} a las ${hora(fut[0][1])}` : ''}`, `<dl class="datos tres"><div><dt>Olas</dt><dd>${deci(m.wave_height[i])}<small> m</small> ${flecha(m.wave_direction[i])}</dd><p>cada ${ok(m.wave_period[i]) ? Math.round(m.wave_period[i]) : '–'} s</p></div><div><dt>Agua</dt><dd>${deci(m.sea_surface_temperature[i], 0)}°</dd></div><div><dt>Máximo en 24 h</dt><dd>${deci(Math.max(...m.wave_height.slice(i, i + 24).filter(ok)))}<small> m</small></dd></div></dl>
     ${fut.length ? `<div class="mareas">${fut.map(([k, t]) => `<span>${k}<b>${hora(t)}</b></span>`).join('')}</div>` : ''}<p class="nota">Mar abierto frente a ${l.nombre}. Mareas calculadas por modelo, aproximadas: no sirven para navegar.</p>`);
 }

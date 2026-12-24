@@ -462,7 +462,7 @@ def urls_altura():
          for n in ("temperature", "geopotential_height", "wind_speed", "wind_direction", "relative_humidity")]
     v += [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500, 400, 300)] + ["precipitation", "weather_code"]
     nubes = [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500)]
-    fin = "wind_speed_unit=ms&timeformat=unixtime&forecast_days=7"
+    fin = "wind_speed_unit=ms&timeformat=unixtime&forecast_days=11"
     return (f"{OPEN_METEO}?latitude=28.27&longitude=-16.6&hourly={','.join(v)}&models={','.join(modelos)}&{fin}",
             f"{OPEN_METEO}?latitude=28.52&longitude=-16.6&hourly={','.join(nubes)}&models={','.join(modelos)}&{fin}",
             f"{OPEN_METEO}?latitude=28.309&longitude=-16.499&elevation=2371&hourly=temperature_2m&models=icon_global&{fin}")

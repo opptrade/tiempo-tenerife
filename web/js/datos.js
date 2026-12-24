@@ -94,7 +94,7 @@ const urlsAltura = () => {
   const niveles = [925, 850, 800, 700, 600, 500];
   const v = niveles.flatMap(p => ['temperature', 'geopotential_height', 'wind_speed', 'wind_direction', 'relative_humidity'].map(n => `${n}_${p}hPa`));
   v.push(...[925, 900, 850, 800, 700, 600, 500, 400, 300].map(p => `cloud_cover_${p}hPa`), 'precipitation', 'weather_code');
-  const fin = 'wind_speed_unit=ms&timeformat=unixtime&forecast_days=7';
+  const fin = 'wind_speed_unit=ms&timeformat=unixtime&forecast_days=11';
   return [
     `${OM}?latitude=28.27&longitude=-16.6&hourly=${v}&models=${EN_ALTURA}&${fin}`,
     // El mar de nubes se forma en la vertiente norte: sus nubes se miran allí, no sobre el Teide.
@@ -109,7 +109,7 @@ export function montar([cumbre, norte, izana]) {
 }
 // Previsión de montaña. Si Open-Meteo tarda o falla, vale la copia que el servidor renueva cada hora.
 export function altura() {
-  return conCopia('altura4', 30, async () => {
+  return conCopia('altura5', 30, async () => {
     const [u, n, z] = urlsAltura();
     const directa = Promise.all([pedir(u, 30000), pedir(n, 12000).catch(() => null), pedir(z, 12000).catch(() => null)]).then(montar);
     const reserva = async () => {
@@ -123,7 +123,7 @@ export function altura() {
 
 export function superficie(l) {
   const v = 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day';
-  const q = `latitude=${l.lat}&longitude=${l.lon}&elevation=${l.alt}&hourly=${v}&models=${EN_SUPERFICIE}&wind_speed_unit=ms&timeformat=unixtime&forecast_days=8`;
+  const q = `latitude=${l.lat}&longitude=${l.lon}&elevation=${l.alt}&hourly=${v}&models=${EN_SUPERFICIE}&wind_speed_unit=ms&timeformat=unixtime&forecast_days=11`;
   return conCopia(`isla:${l.id}${l.id === 'aqui' ? l.lat + ',' + l.lon : ''}`, 30, async () => separar(await pedir(`${OM}?${q}`), EN_SUPERFICIE));
 }
 

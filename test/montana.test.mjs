@@ -67,6 +67,15 @@ test('ventanas: respeta el límite de rachas y pide 3 horas', () => {
   assert.equal(M.ventanas(s, { racha: 13, sensacion: -5 }, dia).length, 0);
   assert.equal(M.ventanas(s, { racha: 15, sensacion: -5 }, t => t < T0 + 2 * 3600).length, 0);
 });
+test('juicio del día: bueno, a ratos o malo, y por qué', () => {
+  const h = (i, x = {}) => ({ time: T0 + i * 3600, racha: 5, precip: 0, dentro: 0, modelos: 8, tormenta: 0, sensacion: 5, ...x });
+  const dia = f => Array.from({ length: 10 }, (_, i) => h(i, f(i))), lim = { racha: 14, sensacion: -5 }, luz = () => true;
+  assert.equal(M.juicio(dia(() => ({})), lim, luz).nivel, 'bueno');
+  const ratos = M.juicio(dia(i => (i > 4 ? { racha: 20 } : {})), lim, luz);
+  assert.equal(ratos.nivel, 'ratos'); assert.equal(ratos.motivos[0].que, 'racha'); assert.equal(ratos.ventana.horas.length, 5);
+  assert.equal(M.juicio(dia(() => ({ sensacion: -9 })), lim, luz).nivel, 'malo');
+  assert.equal(M.juicio(dia(() => ({})), lim, () => false), null);
+});
 test('sol y luna en Tenerife', () => {
   const { orto, ocaso } = ortoOcaso(T0, 28.27, -16.6), min = t => (t - Date.UTC(2026, 11, 24) / 1000) / 60;
   cerca(min(orto), 7 * 60 + 55, 4); cerca(min(ocaso), 18 * 60 + 15, 4);

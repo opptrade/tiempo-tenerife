@@ -124,6 +124,17 @@ export function daily(hours) {
   });
 }
 
+// Lluvia de un tramo según cada modelo que lo cubre entero: mediana del total y cuántos ven al menos `minimo` mm.
+export function lluviaPorModelo(runs, desde, hasta, minimo = 0.5) {
+  const totales = [];
+  for (const { hourly } of runs) {
+    let suma = 0, n = 0;
+    hourly.time.forEach((t, i) => { if (t >= desde && t <= hasta && ok(hourly.precipitation?.[i])) { suma += hourly.precipitation[i]; n++; } });
+    if (n && n >= (hasta - desde) / 3600) totales.push(suma);
+  }
+  return { mm: median(totales), votos: totales.filter(v => v >= minimo).length, modelos: totales.length };
+}
+
 export const PRESSURE = [925, 850, 800, 700, 600];
 
 // Perfil vertical por hora: mediana entre modelos de temperatura, humedad y altura de cada nivel.

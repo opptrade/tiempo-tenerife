@@ -27,3 +27,7 @@ test('nieve por tramos: 6 h y sin inventar si falta un nivel', () => {
   assert.ok(Math.abs(hi.blocks[0].cm - 4.2) < 1e-9);
   assert.equal(low.blocks[0].cm, null);
 });
+test('lluvia por modelo: solo cuentan los que cubren todo el día', () => {
+  const time = [0, 3600, 7200], r = p => ({ model: 'x', hourly: { time, precipitation: p } });
+  assert.deepEqual(m.lluviaPorModelo([r([1, 1, 0]), r([0, 0, 0]), r([5, null, null])], 0, 7200), { mm: 1, votos: 1, modelos: 2 });
+});

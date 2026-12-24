@@ -8,6 +8,19 @@ function solar(t) {
   return { ar: Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec: Math.asin(Math.sin(e) * Math.sin(l)), lon: l / RAD };
 }
 
+// Altura y ángulo horario, en grados. El ángulo es negativo hacia el este y positivo hacia el oeste.
+function posicion(t, lat, lon, { ar, dec }) {
+  const h = (280.46061837 + 360.98564736629 * dias(t) + lon) * RAD - ar;
+  const altura = Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(h)) / RAD;
+  return { altura, horario: Math.atan2(Math.sin(h), Math.cos(h)) / RAD };
+}
+export const sitioSol = (t, lat, lon) => posicion(t, lat, lon, solar(t));
+// La latitud de la luna se desprecia: hasta 5 grados de error, de sobra para dibujarla.
+export function sitioLuna(t, lat, lon) {
+  const l = lonLuna(t) * RAD, e = 23.439 * RAD;
+  return posicion(t, lat, lon, { ar: Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec: Math.asin(Math.sin(e) * Math.sin(l)) });
+}
+
 export function alturaSol(t, lat, lon) {
   const { ar, dec } = solar(t);
   const h = (280.46061837 + 360.98564736629 * dias(t) + lon) * RAD - ar;
@@ -28,11 +41,13 @@ export function ortoOcaso(t, lat, lon) {
 
 const FASES = ['Luna nueva', 'Luna creciente', 'Cuarto creciente', 'Gibosa creciente', 'Luna llena', 'Gibosa menguante', 'Cuarto menguante', 'Luna menguante'];
 
-export function luna(t) {
-  const d = dias(t);
-  const l = 218.316 + 13.176396 * d, m = (134.963 + 13.064993 * d) * RAD;
+function lonLuna(t) {
+  const d = dias(t), l = 218.316 + 13.176396 * d, m = (134.963 + 13.064993 * d) * RAD;
   const ms = (357.529 + 0.98560028 * d) * RAD, D = (297.85 + 12.190749 * d) * RAD;
-  const lon = l + 6.289 * Math.sin(m) + 1.274 * Math.sin(2 * D - m) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(ms);
-  const edad = (((lon - solar(t).lon) % 360) + 360) % 360;
+  return l + 6.289 * Math.sin(m) + 1.274 * Math.sin(2 * D - m) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(ms);
+}
+
+export function luna(t) {
+  const edad = (((lonLuna(t) - solar(t).lon) % 360) + 360) % 360;
   return { angulo: edad, iluminada: (1 - Math.cos(edad * RAD)) / 2, nombre: FASES[Math.round(edad / 45) % 8] };
 }

@@ -116,5 +116,13 @@ export function leerGraficas(raiz) {
 
 export const tarjeta = (titulo, cuerpo, { extra = '', clase = '', id = '' } = {}) =>
   `<section class="tarjeta ${clase}"${id ? ` id="${id}"` : ''}><header><h2>${titulo}</h2>${extra ? `<small>${extra}</small>` : ''}</header>${cuerpo}</section>`;
+// Sección recogida: el título lleva al lado, en una línea, lo que hay dentro. Recuerda si estaba abierta.
+const abiertas = new Set();
+export const plegable = (titulo, linea, cuerpo, { extra = '', id = '' } = {}) =>
+  `<details class="tarjeta plegable" data-titulo="${titulo}"${id ? ` id="${id}"` : ''}${abiertas.has(titulo) ? ' open' : ''}><summary><span><h2>${titulo}</h2><small>${linea}</small></span></summary><div>${cuerpo}${extra ? `<p class="nota">Dato de ${extra}.</p>` : ''}</div></details>`;
+document.addEventListener('toggle', e => { const t = e.target.dataset?.titulo; if (t) abiertas[e.target.open ? 'add' : 'delete'](t); }, true);
+// Las cifras que se miran primero: [nombre, valor, unidad, detalle, clase]
+export const cifras = l => `<dl class="cifras">${l.map(([n, v, u = '', p = '', c = '']) => `<div class="${c}"><dt>${n}</dt><dd>${v}</dd><p>${[u, p].filter(Boolean).join('<br>')}</p></div>`).join('')}</dl>`;
+export const nivelRacha = r => Math.min(4, Math.floor((r ?? 0) * 3.6 / 25));
 export const fallo = (que, reintentar = true) => `<div class="vacio"><p>${que}</p>${reintentar ? '<button class="boton" data-accion="actualizar">Volver a intentarlo</button>' : ''}</div>`;
 export const cargando = '<div class="cargando" aria-label="Cargando"><i></i><i></i><i></i></div>';

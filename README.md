@@ -8,8 +8,8 @@ Para tenerla como una app: ábrela en Safari, toca Compartir y elige "Añadir a 
 
 ## Pantallas
 
-- **Montaña**: temperatura, viento, rachas, sensación, nubes y nieve a siete altitudes, medidas reales a 2.400 y 3.555 m, mejores horas para subir, mar de nubes, teleférico y senderos, boletín de AEMET y cámaras.
-- **Isla**: quince lugares y tu ubicación, con lluvia, calima, ultravioleta y mar.
+- **Montaña**: temperatura, viento, rachas, sensación, nubes y nieve a siete altitudes, medidas reales a 2.400 y 3.555 m, si conviene subir cada uno de los próximos 10 días, mar de nubes, teleférico y senderos, boletín de AEMET y cámaras.
+- **Isla**: quince lugares y tu ubicación, con previsión a 10 días, lluvia, calima, ultravioleta y mar.
 - **Mapa**: satélite y mapas de viento, rachas, lluvia, nubes y temperatura.
 - **Estaciones**: medidas de toda la isla.
 - **Nieve**: nieve nueva por altitud, isoterma de 0 °C y hielo.
@@ -17,6 +17,8 @@ Para tenerla como una app: ábrela en Safari, toca Compartir y elige "Añadir a 
 ## Cómo se calcula la montaña
 
 Los modelos ven un Teide mucho más bajo que el real, así que su dato "del suelo" no sirve arriba. Aquí se toma el aire libre de cada modelo a la altitud exacta, interpolando entre niveles de presión, y se usa la mediana de ocho modelos. Una corrección aprendida con las medidas de Izaña se aplica hasta 2.400 m y se apaga hacia 3.400 m. Las primeras horas se acercan a lo que se está midiendo en ese momento.
+
+La previsión llega a 10 días. Los modelos de más detalle se acaban antes: hay ocho hasta el cuarto día y cuatro al final (ECMWF, ECMWF IA, GFS y GEM), así que desde el sexto día se presenta como tendencia.
 
 La corrección y la prueba con datos que no se usaron para calcularla están en `web/calibracion.json`.
 
