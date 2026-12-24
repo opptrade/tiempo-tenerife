@@ -1,0 +1,14 @@
+name: Validar modelos
+on:
+  push:
+    branches: [validacion]
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd val && (python3 hist.py & python3 runs.py & wait); ls | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: val, path: val, compression-level: 9}
