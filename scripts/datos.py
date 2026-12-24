@@ -5,6 +5,8 @@ la app enseña siempre de cuándo es cada dato.
 """
 import ast
 import datetime as dt
+import html
+import http.client
 import io
 import json
 import pathlib
@@ -14,6 +16,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from PIL import Image
@@ -23,14 +26,14 @@ SALIDA = RAIZ / "web" / "data"
 PUBLICADO = "https://opptrade.github.io/tiempo-tenerife/data/"
 UTC = dt.timezone.utc
 
-CABILDO = "https://datos.tenerife.es/api/meteo/latest"
 OGIMET = "https://www.ogimet.com/cgi-bin/getsynop"
 AVISOS = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-spain"
 HARMONIE = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/CAN"
 BOLETIN = "https://www.aemet.es/documentos/es/eltiempo/prediccion/montana/boletin_montana/BM_Teide.pdf"
+TEIDE_HOY = "https://www.volcanoteide.com/es/teide-hoy"
 
 # Recorte de los mapas: archipiélago completo.
-OESTE, ESTE, SUR, NORTE = -18.5, -13.2, 27.4, 29.6
+OESTE, ESTE, SUR, NORTE = -18.5, -13.2, 25.6, 31.3
 
 
 def bajar(url, espera=60, intentos=3):
@@ -156,8 +159,33 @@ def resumen_estacion(valores):
 LIMITES = {"TEMP": (-15, 50), "HUM": (0, 100), "WSP": (0, 70), "WDR": (0, 360), "RAIN": (0, 60)}
 
 
-def estaciones(ahora, pausa=0.5, tope=420):
-    """El servidor del Cabildo corta si se le piden muchas cosas seguidas: vamos despacio."""
+class Cabildo:
+    """Una sola conexión para todas las lecturas: el servidor corta a quien abre muchas."""
+
+    def __init__(self):
+        self.con = None
+
+    def leer(self, ruta):
+        for intento in (0, 1):
+            try:
+                self.con = self.con or http.client.HTTPSConnection("datos.tenerife.es", timeout=15)
+                self.con.request("GET", "/api/meteo/latest" + ruta, headers={"User-Agent": "tiempo-tenerife/1.0"})
+                return json.loads(self.con.getresponse().read())
+            except (OSError, http.client.HTTPException):
+                self.cerrar()
+                if intento:
+                    raise
+                time.sleep(2)
+
+    def cerrar(self):
+        if self.con:
+            self.con.close()
+        self.con = None
+
+
+def estaciones(ahora, pausa=0.35, tope=420):
+    """Vamos despacio y de más alta a más baja: si algo falla, que no sea la montaña."""
+    cabildo = Cabildo()
     fichas = json.loads((RAIZ / "scripts" / "estaciones.json").read_text())
     desde, hasta = (ahora - dt.timedelta(days=1)).date(), ahora.date() + dt.timedelta(days=1)
     empieza, salida, fallos = time.time(), [], 0
@@ -166,9 +194,9 @@ def estaciones(ahora, pausa=0.5, tope=420):
         for alias, sensor in f["sensores"].items():
             if time.time() - empieza > tope or fallos > 12:
                 break
-            url = f"{CABILDO}/readings/station/{f['id']}/sensor/{sensor}/from/{desde}/to/{hasta}/1"
+            ruta = f"/readings/station/{f['id']}/sensor/{sensor}/from/{desde}/to/{hasta}/1"
             try:
-                bruto = json.loads(bajar(url, 20, 1))["readings"]["sensors"][0]["values"]
+                bruto = cabildo.leer(ruta)["readings"]["sensors"][0]["values"]
                 lo, hi = LIMITES[alias]
                 valores[alias] = [
                     (dt.datetime.fromisoformat(v["observation_date"]).replace(tzinfo=UTC), float(v["observation_value"]))
@@ -267,6 +295,32 @@ def boletin(_):
     guardar("boletin.json", leer_boletin(texto))
 
 
+# --- Teleférico y senderos ---------------------------------------------------
+
+def leer_teide_hoy(pagina):
+    """Página pública "Teide hoy" de Volcano Teide: apertura y termómetro de la estación superior, a 3555 m."""
+    def tabla(titulo):
+        trozo = pagina.split(titulo, 1)[1].split("</table>", 1)[0] if titulo in pagina else ""
+        filas = []
+        for f in re.findall(r"<tr.*?</tr>", trozo, re.S):
+            celdas = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", f, re.S)]
+            estado = re.search(r"<span[^>]*>\s*([^<]{3,40}?)\s*</span>", f)
+            if len(celdas) == 3 and estado:
+                filas.append({"nombre": celdas[1].replace("Teleferico", "Teleférico"), "estado": html.unescape(estado[1])})
+        return filas
+    d = {"instalaciones": tabla("Estado de las instalaciones</h3>"), "senderos": tabla("Estado de los senderos</h3>")}
+    m = re.search(r'\\"date\\":\\"(\d{4}-\d\d-\d\d \d\d:\d\d):\d\d\\",\\"temperature\\":\\"(-?[\d.]+) ?°C\\",\\"humidity\\":\\"(\d+) ?%', pagina)
+    if m:
+        d["medida"] = {"t": iso(dt.datetime.fromisoformat(m[1]).replace(tzinfo=ZoneInfo("Atlantic/Canary"))), "temp": float(m[2]), "hum": int(m[3]), "alt": 3555}
+    if not d["instalaciones"]:
+        raise ValueError("la página del Teide ha cambiado")
+    return d
+
+
+def teide(ahora):
+    guardar("teide.json", {"hora": iso(ahora)} | leer_teide_hoy(bajar(TEIDE_HOY).decode("utf8")))
+
+
 # --- Mapas HARMONIE-AROME ----------------------------------------------------
 
 CAMPOS = {"11": "temp", "32": "viento", "228": "racha", "71": "nubes", "61_1HH": "lluvia"}
@@ -327,8 +381,15 @@ def harmonie(ahora):
     lugares = json.loads((RAIZ / "web" / "lugares.json").read_text())
     tar = tarfile.open(fileobj=io.BytesIO(bajar(HARMONIE, 120)))
     patron = re.compile(r"down_(.+?)_(11|32|228|71|61_1HH)\.tif$")
-    fotos = {}
+    fotos, flechas = {}, {}
+    # La dirección viene en grados hacia donde sopla (90 = hacia el este), en una rejilla de 0,2°.
+    lons, lats = [round(-18.4 + i * 0.2, 1) for i in range(26)], [round(31.2 - i * 0.2, 1) for i in range(28)]
     for miembro in tar:
+        d = re.search(r"down_(.+?)_direcc_viento_33\.geojson$", miembro.name)
+        if d and miembro.isfile() and miembro.size < 1_000_000:
+            rejilla = {tuple(round(v, 1) for v in f["geometry"]["coordinates"]): f["properties"]["ang_viento"]
+                       for f in json.load(tar.extractfile(miembro))["features"]}
+            flechas[iso(dt.datetime.fromisoformat(d[1]))] = [rejilla.get((x, y)) for y in lats for x in lons]
         m = patron.search(miembro.name)
         if m and miembro.isfile() and miembro.size < 5_000_000:
             fotos[(CAMPOS[m[2]], dt.datetime.fromisoformat(m[1]))] = tar.extractfile(miembro).read()
@@ -350,7 +411,7 @@ def harmonie(ahora):
             v = descodificar(im)
             v = np.where(np.isnan(v), 0.0, v)
             if campo != "lluvia":
-                v = mediana3(v)
+                v = mediana3(mediana3(v))
             for l in lugares:
                 f, c = int((y0 - l["lat"]) / 0.025), int((l["lon"] - x0) / 0.025)
                 puntos[l["id"]][campo].append(round(float(v[f, c]), 2))
@@ -359,6 +420,7 @@ def harmonie(ahora):
             pintar(campo, suavizar(v[f0:f1, c0:c1], 1 if campo == "lluvia" else 2)).save(
                 carpeta / f"{campo}-{t:%Y%m%d%H}.webp", quality=72, method=4)
     caja = [[y0 - f1 * 0.025, x0 + c0 * 0.025], [y0 - f0 * 0.025, x0 + c1 * 0.025]]
+    guardar("flechas.json", {"lons": lons, "lats": lats, "horas": flechas})
     guardar("harmonie.json", {"hora": iso(ahora), "horas": [iso(t) for t in horas], "caja": caja, "puntos": puntos})
 
 
@@ -377,6 +439,7 @@ def conservar(nombre):
         return False
     guardar(nombre, d)
     if nombre == "harmonie.json":
+        conservar("flechas.json")
         (SALIDA / "mapas").mkdir(parents=True, exist_ok=True)
         for h in d["horas"]:
             for campo in CAMPOS.values():
@@ -388,7 +451,32 @@ def conservar(nombre):
     return True
 
 
-TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "harmonie": harmonie, "estaciones": estaciones}
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+
+
+def urls_altura():
+    """Las mismas peticiones que hace la app en web/js/datos.js (urlsAltura)."""
+    fuente = (RAIZ / "web" / "js" / "datos.js").read_text()
+    modelos = re.findall(r"'(\w+)'", re.search(r"EN_ALTURA = \[(.*?)\]", fuente)[1])
+    v = [f"{n}_{p}hPa" for p in (925, 850, 800, 700, 600, 500)
+         for n in ("temperature", "geopotential_height", "wind_speed", "wind_direction", "relative_humidity")]
+    v += [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500, 400, 300)] + ["precipitation", "weather_code"]
+    nubes = [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500)]
+    fin = "wind_speed_unit=ms&timeformat=unixtime&forecast_days=11"
+    return (f"{OPEN_METEO}?latitude=28.27&longitude=-16.6&hourly={','.join(v)}&models={','.join(modelos)}&{fin}",
+            f"{OPEN_METEO}?latitude=28.52&longitude=-16.6&hourly={','.join(nubes)}&models={','.join(modelos)}&{fin}",
+            f"{OPEN_METEO}?latitude=28.309&longitude=-16.499&elevation=2371&hourly=temperature_2m&models=icon_global&{fin}")
+
+
+def altura(ahora):
+    """Copia de reserva de la previsión de montaña. Una vez por hora, para no abusar de Open-Meteo."""
+    d = previo("altura.json")
+    if not d or ahora - dt.datetime.fromisoformat(d["hora"]) > dt.timedelta(minutes=50):
+        d = {"hora": iso(ahora), "partes": [json.loads(bajar(u, 60, 4)) for u in urls_altura()]}
+    guardar("altura.json", d)
+
+
+TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "teide": teide, "altura": altura, "harmonie": harmonie, "estaciones": estaciones}
 
 
 def main(argumentos):
