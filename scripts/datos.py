@@ -30,7 +30,7 @@ HARMONIE = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/CAN"
 BOLETIN = "https://www.aemet.es/documentos/es/eltiempo/prediccion/montana/boletin_montana/BM_Teide.pdf"
 
 # Recorte de los mapas: archipiélago completo.
-OESTE, ESTE, SUR, NORTE = -18.5, -13.2, 27.4, 29.6
+OESTE, ESTE, SUR, NORTE = -18.5, -13.2, 25.6, 31.3
 
 
 def bajar(url, espera=60, intentos=3):
@@ -352,8 +352,15 @@ def harmonie(ahora):
     lugares = json.loads((RAIZ / "web" / "lugares.json").read_text())
     tar = tarfile.open(fileobj=io.BytesIO(bajar(HARMONIE, 120)))
     patron = re.compile(r"down_(.+?)_(11|32|228|71|61_1HH)\.tif$")
-    fotos = {}
+    fotos, flechas = {}, {}
+    # La dirección viene en grados hacia donde sopla (90 = hacia el este), en una rejilla de 0,2°.
+    lons, lats = [round(-18.4 + i * 0.2, 1) for i in range(26)], [round(31.2 - i * 0.2, 1) for i in range(28)]
     for miembro in tar:
+        d = re.search(r"down_(.+?)_direcc_viento_33\.geojson$", miembro.name)
+        if d and miembro.isfile() and miembro.size < 1_000_000:
+            rejilla = {tuple(round(v, 1) for v in f["geometry"]["coordinates"]): f["properties"]["ang_viento"]
+                       for f in json.load(tar.extractfile(miembro))["features"]}
+            flechas[iso(dt.datetime.fromisoformat(d[1]))] = [rejilla.get((x, y)) for y in lats for x in lons]
         m = patron.search(miembro.name)
         if m and miembro.isfile() and miembro.size < 5_000_000:
             fotos[(CAMPOS[m[2]], dt.datetime.fromisoformat(m[1]))] = tar.extractfile(miembro).read()
@@ -375,7 +382,7 @@ def harmonie(ahora):
             v = descodificar(im)
             v = np.where(np.isnan(v), 0.0, v)
             if campo != "lluvia":
-                v = mediana3(v)
+                v = mediana3(mediana3(v))
             for l in lugares:
                 f, c = int((y0 - l["lat"]) / 0.025), int((l["lon"] - x0) / 0.025)
                 puntos[l["id"]][campo].append(round(float(v[f, c]), 2))
@@ -384,6 +391,7 @@ def harmonie(ahora):
             pintar(campo, suavizar(v[f0:f1, c0:c1], 1 if campo == "lluvia" else 2)).save(
                 carpeta / f"{campo}-{t:%Y%m%d%H}.webp", quality=72, method=4)
     caja = [[y0 - f1 * 0.025, x0 + c0 * 0.025], [y0 - f0 * 0.025, x0 + c1 * 0.025]]
+    guardar("flechas.json", {"lons": lons, "lats": lats, "horas": flechas})
     guardar("harmonie.json", {"hora": iso(ahora), "horas": [iso(t) for t in horas], "caja": caja, "puntos": puntos})
 
 
@@ -402,6 +410,7 @@ def conservar(nombre):
         return False
     guardar(nombre, d)
     if nombre == "harmonie.json":
+        conservar("flechas.json")
         (SALIDA / "mapas").mkdir(parents=True, exist_ok=True)
         for h in d["horas"]:
             for campo in CAMPOS.values():

@@ -228,3 +228,5 @@ dialog::backdrop { background: rgba(5, 12, 20, .6); }
 .vacio { padding: calc(env(safe-area-inset-top) + 60px) 20px; text-align: center; color: var(--tinta2); } .vacio .boton { margin-top: 18px; }
 @media (max-width: 374px) { .datos dd { font-size: 1.125rem; } .d { grid-template-columns: 52px 28px 46px 28px 1fr 30px 38px; gap: 4px; } .medida { font-size: 1rem; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
+.flechas path { fill: none; stroke: #0f2230; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.leaflet-capa-pane .prevision { -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-composite: intersect; }
