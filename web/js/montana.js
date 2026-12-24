@@ -143,16 +143,16 @@ export function cotas(runs, i) {
   return { cero: median(cero), cotaNieve: median(nieve), rangoCero: range(cero) };
 }
 
-// Mar de nubes: capa bajo 2300 m con aire seco o despejado encima.
+// Mar de nubes en la vertiente norte: capa bajo 2300 m y poco por encima.
 export function marDeNubes(runs, i) {
   const techos = [];
   let modelos = 0;
-  for (const { hourly } of runs) {
-    const n = nubes(hourly, i);
+  for (const { hourly, norte } of runs) {
+    const n = nubes(norte ?? hourly, i);
     const bajas = n.filter(q => q.z < 2300), medias = n.filter(q => q.z >= 2300 && q.z < 5000);
     if (!bajas.length || !medias.length) continue;
     modelos++;
-    const capas = bajas.filter(q => q.c >= 50);
+    const capas = bajas.filter(q => q.c >= 40);
     if (capas.length && Math.max(...medias.map(q => q.c)) < 50) techos.push(Math.max(...capas.map(q => q.z)));
   }
   return { modelos, votos: techos.length, techo: techos.length * 2 >= modelos && modelos ? median(techos) : null };

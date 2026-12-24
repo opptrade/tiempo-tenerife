@@ -25,6 +25,12 @@ class Lectores(unittest.TestCase):
         self.assertEqual(teide["alt"], 3715)
         self.assertLessEqual(teide["min"], teide["max"])
 
+    def test_teide_hoy(self):
+        d = datos.leer_teide_hoy((RAIZ / "muestras" / "teide-hoy.html").read_text())
+        self.assertEqual(d["instalaciones"][0], {"nombre": "Teleférico", "estado": "Abierto"})
+        self.assertIn({"nombre": "Pico del Teide", "estado": "Abierto"}, d["senderos"])
+        self.assertEqual((d["medida"]["t"], d["medida"]["temp"]), ("2026-12-24T00:30:00Z", 5.0))
+
     def test_estacion(self):
         fin = dt.datetime(2026, 12, 24, 12, tzinfo=dt.timezone.utc)
         t = [fin - dt.timedelta(minutes=10 * i) for i in range(150)][::-1]

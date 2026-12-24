@@ -40,6 +40,7 @@ const refrescar = async () => {
   const y = scrollY;
   await abrir(actual); scrollTo(0, y);
 };
+addEventListener('scroll', () => document.body.classList.toggle('bajado', scrollY > 200), { passive: true });
 document.addEventListener('visibilitychange', refrescar);
 setInterval(refrescar, 60000);
 leerGraficas(document.body);

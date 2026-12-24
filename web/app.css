@@ -233,3 +233,9 @@ dialog::backdrop { background: rgba(5, 12, 20, .6); }
 .pega { color: var(--calor, #9a4a12) !important; font-weight: 600; }
 body[data-vista=estaciones] .segmentos button { padding-inline: 11px; }
 @media (prefers-color-scheme: dark) { .segmentos [aria-pressed=true] { background: #40596d; } }
+.accesos li { display: flex; justify-content: space-between; padding: 9px 0; border-top: .5px solid var(--raya); } .accesos li:first-child { border-top: 0; padding-top: 0; }
+.bien { color: var(--bien); } .mal { color: var(--mal); }
+.enlaces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .enlaces a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--hundido); color: var(--tinta); font-size: .875rem; font-weight: 600; text-decoration: none; }
+/* La hora y la batería del iPhone salen en blanco: siempre llevan algo oscuro detrás. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: #14283a; z-index: 40; transition: opacity .2s; }
+body[data-vista=mapa]::before, body[data-vista=montana]:not(.bajado)::before { opacity: 0; }

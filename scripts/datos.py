@@ -5,6 +5,7 @@ la app enseña siempre de cuándo es cada dato.
 """
 import ast
 import datetime as dt
+import html
 import http.client
 import io
 import json
@@ -15,6 +16,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from PIL import Image
@@ -28,6 +30,7 @@ OGIMET = "https://www.ogimet.com/cgi-bin/getsynop"
 AVISOS = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-spain"
 HARMONIE = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/CAN"
 BOLETIN = "https://www.aemet.es/documentos/es/eltiempo/prediccion/montana/boletin_montana/BM_Teide.pdf"
+TEIDE_HOY = "https://www.volcanoteide.com/es/teide-hoy"
 
 # Recorte de los mapas: archipiélago completo.
 OESTE, ESTE, SUR, NORTE = -18.5, -13.2, 25.6, 31.3
@@ -292,6 +295,32 @@ def boletin(_):
     guardar("boletin.json", leer_boletin(texto))
 
 
+# --- Teleférico y senderos ---------------------------------------------------
+
+def leer_teide_hoy(pagina):
+    """Página pública "Teide hoy" de Volcano Teide: apertura y termómetro de la estación superior, a 3555 m."""
+    def tabla(titulo):
+        trozo = pagina.split(titulo, 1)[1].split("</table>", 1)[0] if titulo in pagina else ""
+        filas = []
+        for f in re.findall(r"<tr.*?</tr>", trozo, re.S):
+            celdas = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", f, re.S)]
+            estado = re.search(r"<span[^>]*>\s*([^<]{3,40}?)\s*</span>", f)
+            if len(celdas) == 3 and estado:
+                filas.append({"nombre": celdas[1].replace("Teleferico", "Teleférico"), "estado": html.unescape(estado[1])})
+        return filas
+    d = {"instalaciones": tabla("Estado de las instalaciones</h3>"), "senderos": tabla("Estado de los senderos</h3>")}
+    m = re.search(r'\\"date\\":\\"(\d{4}-\d\d-\d\d \d\d:\d\d):\d\d\\",\\"temperature\\":\\"(-?[\d.]+) ?°C\\",\\"humidity\\":\\"(\d+) ?%', pagina)
+    if m:
+        d["medida"] = {"t": iso(dt.datetime.fromisoformat(m[1]).replace(tzinfo=ZoneInfo("Atlantic/Canary"))), "temp": float(m[2]), "hum": int(m[3]), "alt": 3555}
+    if not d["instalaciones"]:
+        raise ValueError("la página del Teide ha cambiado")
+    return d
+
+
+def teide(ahora):
+    guardar("teide.json", {"hora": iso(ahora)} | leer_teide_hoy(bajar(TEIDE_HOY).decode("utf8")))
+
+
 # --- Mapas HARMONIE-AROME ----------------------------------------------------
 
 CAMPOS = {"11": "temp", "32": "viento", "228": "racha", "71": "nubes", "61_1HH": "lluvia"}
@@ -422,7 +451,7 @@ def conservar(nombre):
     return True
 
 
-TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "harmonie": harmonie, "estaciones": estaciones}
+TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "teide": teide, "harmonie": harmonie, "estaciones": estaciones}
 
 
 def main(argumentos):

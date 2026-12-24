@@ -81,7 +81,13 @@ export function altura() {
   const v = niveles.flatMap(p => ['temperature', 'geopotential_height', 'wind_speed', 'wind_direction', 'relative_humidity'].map(n => `${n}_${p}hPa`));
   v.push(...[925, 900, 850, 800, 700, 600, 500, 400, 300].map(p => `cloud_cover_${p}hPa`), 'precipitation', 'weather_code');
   const q = `latitude=28.27&longitude=-16.6&hourly=${v}&models=${EN_ALTURA}&wind_speed_unit=ms&timeformat=unixtime&forecast_days=7`;
-  return conCopia('altura2', 30, async () => separar(await pedir(`${OM}?${q}`, 40000), EN_ALTURA));
+  // El mar de nubes se forma en la vertiente norte: sus nubes se miran allí, no sobre el Teide.
+  const n = `latitude=28.52&longitude=-16.6&hourly=${[925, 900, 850, 800, 700, 600, 500].map(p => `cloud_cover_${p}hPa`)}&models=${EN_ALTURA}&timeformat=unixtime&forecast_days=7`;
+  return conCopia('altura3', 30, async () => {
+    const [cumbre, norte] = await Promise.all([pedir(`${OM}?${q}`, 40000), pedir(`${OM}?${n}`, 40000).catch(() => null)]);
+    const nubes = norte ? separar(norte, EN_ALTURA) : [];
+    return separar(cumbre, EN_ALTURA).map(r => ({ ...r, norte: nubes.find(x => x.model === r.model)?.hourly }));
+  });
 }
 
 export function superficie(l) {

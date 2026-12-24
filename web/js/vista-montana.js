@@ -37,13 +37,13 @@ export async function montana(raiz, lugares) {
   const sitios = lugares.filter(l => l.zona === 'montana').sort((a, b) => a.alt - b.alt);
   let lugar = sitios.find(l => l.id === D.preferencia('cota', 'pico')) ?? sitios.at(-1);
   if (!estado) raiz.innerHTML = `<div class="escena vacia"></div>${cargando}`;
-  const [alt, torres, iz, bol, av, cal, perfil, ai] = await Promise.allSettled([
-    D.altura(), D.observatorio(), D.publicado('izana'), D.publicado('boletin', 30), D.publicado('avisos'), D.fijo('calibracion.json'), D.fijo('perfil.json'), D.aire({ id: 'cumbre', lat: LAT, lon: LON }),
+  const [alt, torres, iz, bol, av, cal, perfil, ai, th] = await Promise.allSettled([
+    D.altura(), D.observatorio(), D.publicado('izana'), D.publicado('boletin', 30), D.publicado('avisos'), D.fijo('calibracion.json'), D.fijo('perfil.json'), D.aire({ id: 'cumbre', lat: LAT, lon: LON }), D.publicado('teide'),
   ]);
   const v = r => (r.status === 'fulfilled' ? r.value : null);
   if (!v(alt) || !v(perfil)) { raiz.innerHTML = fallo('No se ha podido bajar la previsión de montaña. Comprueba la conexión.'); return; }
   series = {};
-  estado = { runs: v(alt).datos, bajado: v(alt).bajado / 1000, viejo: v(alt).viejo, torres: v(torres)?.datos, izana: v(iz)?.datos, bol: v(bol)?.datos, avisos: v(av)?.datos, cal: v(cal), perfil: v(perfil), aire: v(ai)?.datos };
+  estado = { runs: v(alt).datos, bajado: v(alt).bajado / 1000, viejo: v(alt).viejo, torres: v(torres)?.datos, izana: v(iz)?.datos, bol: v(bol)?.datos, avisos: v(av)?.datos, cal: v(cal), perfil: v(perfil), aire: v(ai)?.datos, teide: v(th)?.datos };
   estado.medida = medidaActual(estado.torres, estado.izana);
   const base = calcular(lugar.alt);
   const horas = base.filter(h => h.time > ahora() - 1800).slice(0, 72);
@@ -60,6 +60,7 @@ export async function montana(raiz, lugares) {
     <div id="resumen"></div>
     <div id="avisos">${avisosHTML(estado.avisos)}${calimaHTML(estado.aire)}</div>
     <div id="medido">${medidoHTML()}</div><div id="detalle"></div>
+    ${marNubesHTML(calcular(2371))}${accesosHTML(estado.teide)}
     ${boletinHTML(estado.bol)}${camaras()}<div id="fiable">${fiabilidad()}</div>`;
 
   const pintaEscena = () => {
@@ -211,6 +212,11 @@ function medidoHTML() {
   const filas = [];
   (torres ?? []).forEach((t, i) => { if (ahora() - t.ultima.time < 10800) filas.push(fila(`Observatorio ${i + 1}`, 2400, t.ultima.time, t.ultima)); });
   if (u) filas.push(fila('Izaña, AEMET', 2371, seg(u.t), { ...u, dir: u.dir }));
+  const c = estado.teide?.medida, cumbre = c && ahora() - seg(c.t) < 5400 ? c : null;
+  if (cumbre) {
+    const app = calcular(cumbre.alt).find(h => Math.abs(h.time - seg(cumbre.t)) <= 1800);
+    filas.unshift(`<div class="medida"><div><b>Teleférico, La Rambleta</b><small>${miles(cumbre.alt)} m, ${hace(seg(cumbre.t))}</small></div><span>${grados(cumbre.temp)}</span><span>${app ? `<small>la app calcula ${grados(app.temp)}</small>` : ''}</span><span>${cumbre.hum}<small> %</small></span></div>`);
+  }
   const s = izana?.serie?.slice(-25) ?? [];
   return tarjeta('Medido en la montaña', `<div class="medidas">${filas.join('')}</div>
     ${u?.nieve ? `<p class="destacado">Nieve en el suelo en Izaña: ${u.nieve} cm</p>` : ''}
@@ -245,6 +251,27 @@ function boletinHTML(b) {
     ${x.cotas.length ? `<table><thead><tr><th>Lugar</th><th>Mín.</th><th>Máx.</th></tr></thead><tbody>${x.cotas.map(c => `<tr><td>${esc(c.nombre)} <small>${miles(c.alt)} m</small></td><td>${grados(c.min)} <small>sens. ${grados(c.stMin)}</small></td><td>${grados(c.max)} <small>sens. ${grados(c.stMax)}</small></td></tr>`).join('')}</tbody></table>` : ''}
     <dl>${x.apartados.map(([k, t]) => `<div><dt>${esc(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}${x.viento3000 ? `<div><dt>Viento libre a 3.000 m</dt><dd>${esc(x.viento3000)}</dd></div>` : ''}${x.iso0 ? `<div><dt>Isoterma de 0 °C</dt><dd>${miles(x.iso0)} m</dd></div>` : ''}</dl></details>`).join('')
     + '<p class="nota">Escrito por los meteorólogos de AEMET. © AEMET.</p>', { extra: `${dia(seg(b.emitido + ':00Z'))} ${b.emitido.slice(11)}` });
+}
+
+// Mar de nubes visto desde Izaña: qué ratos de luz de cada día lo hay y hasta qué altura llega.
+function marNubesHTML(hs) {
+  const g = new Map();
+  hs.filter(h => h.time > ahora() - 1800 && esDeDia(h.time)).forEach(h => { const k = clave(h.time); g.set(k, [...(g.get(k) ?? []), h]); });
+  const dias4 = [...g.values()].slice(0, 4), nota = '<p class="nota">En la vertiente norte: nubes por debajo de 2.300 m y cielo más abierto encima, si lo ve la mitad de los modelos. La altura es aproximada.</p>';
+  if (!dias4.flat().some(h => h.mar?.techo)) return tarjeta('Mar de nubes', `<p class="vacio-corto">No se espera de día en los próximos ${dias4.length} días.</p>${nota}`);
+  const filas = dias4.map(x => {
+    const con = x.filter(h => h.mar?.techo), techo = con.map(h => h.mar.techo).sort((a, b) => a - b)[Math.floor(con.length / 2)];
+    const que = !con.length ? 'No se espera' : con.length >= x.length * 0.7 ? 'Casi todo el día' : con.at(-1).time <= x[Math.floor(x.length / 2)].time ? 'Por la mañana' : con[0].time >= x[Math.floor(x.length / 2)].time ? 'Por la tarde' : 'A ratos';
+    return `<li><b>${dia(x[0].time)}</b><span>${que}</span>${con.length ? `<small>nubes hasta unos ${miles(Math.round(techo / 100) * 100)} m</small>` : ''}</li>`;
+  });
+  return tarjeta('Mar de nubes', `<ul class="ventanas">${filas.join('')}</ul>${nota}`);
+}
+
+function accesosHTML(a) {
+  const enlaces = '<p class="enlaces"><a href="https://www.tenerifeon.es/" target="_blank" rel="noopener">Senderos en TenerifeON</a><a href="https://cic.tenerife.es/e-Traffic3/Control?act=detMapInci" target="_blank" rel="noopener">Carreteras cortadas</a><a href="https://www.volcanoteide.com/es/teide-hoy" target="_blank" rel="noopener">Teleférico</a></p>';
+  const vale = a && ahora() - seg(a.hora) < 3 * 3600;
+  const filas = vale ? [...a.instalaciones.filter(x => /telef/i.test(x.nombre)), ...a.senderos].map(x => `<li><span>${esc(x.nombre)}</span><b class="${/abiert/i.test(x.estado) ? 'bien' : 'mal'}">${esc(x.estado)}</b></li>`).join('') : '';
+  return tarjeta('Teleférico y senderos', `${filas ? `<ul class="accesos">${filas}</ul>` : '<p class="vacio-corto">No hay información reciente. Míralo en los enlaces.</p>'}${enlaces}<p class="nota">Según Volcano Teide. En los senderos manda el Cabildo: compruébalo en TenerifeON, y recuerda que el Pico y Montaña Blanca piden reserva.</p>`, { extra: vale ? hace(seg(a.hora)) : '' });
 }
 
 const CAMARAS = [
