@@ -113,7 +113,7 @@ h3 { font-size: .875rem; font-weight: 600; margin: 16px 0 6px; }
 
 .dias { display: grid; grid-template-columns: minmax(0, 1fr); }
 .d { display: grid; grid-template-columns: 58px 30px 52px 32px 1fr 34px 40px; align-items: center; gap: 6px; min-height: 46px; border-top: .5px solid var(--raya); font-size: .9375rem; }
-.d:first-child { border-top: 0; }
+.dias details:first-child .d { border-top: 0; }
 .d b { font-weight: 600; white-space: nowrap; letter-spacing: -.01em; }
 .d .pr { font-size: .8125rem; font-weight: 600; color: var(--azul); white-space: nowrap; }
 .d .mi { color: var(--tinta2); text-align: right; } .d .ma { font-weight: 600; } .d .ra { justify-self: end; }
@@ -241,7 +241,7 @@ body[data-vista=estaciones] .segmentos button { padding-inline: 11px; }
 /* La hora y la batería del iPhone salen en blanco: siempre llevan algo oscuro detrás. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: #14283a; z-index: 40; transition: opacity .2s; }
 body[data-vista=mapa]::before, body[data-vista=montana]:not(.bajado)::before { opacity: 0; }
-.dias details:first-child .d { border-top: 0; } .dias summary { list-style: none; cursor: pointer; } .dias summary::-webkit-details-marker { display: none; }
+.dias summary { list-style: none; cursor: pointer; } .dias summary::-webkit-details-marker { display: none; }
 .dias .tira { padding-block: 6px 14px; } .dias details[open] summary b { color: var(--marca); }
 .aqui { margin: 0 16px; } .hoja > .nota { margin: 8px 16px 0; } .hoja > .nota:empty { display: none; }
 .sol + .nota { margin-top: 6px; }
