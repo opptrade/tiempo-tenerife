@@ -5,6 +5,7 @@ la app enseña siempre de cuándo es cada dato.
 """
 import ast
 import datetime as dt
+import http.client
 import io
 import json
 import pathlib
@@ -23,7 +24,6 @@ SALIDA = RAIZ / "web" / "data"
 PUBLICADO = "https://opptrade.github.io/tiempo-tenerife/data/"
 UTC = dt.timezone.utc
 
-CABILDO = "https://datos.tenerife.es/api/meteo/latest"
 OGIMET = "https://www.ogimet.com/cgi-bin/getsynop"
 AVISOS = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-spain"
 HARMONIE = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/CAN"
@@ -156,8 +156,33 @@ def resumen_estacion(valores):
 LIMITES = {"TEMP": (-15, 50), "HUM": (0, 100), "WSP": (0, 70), "WDR": (0, 360), "RAIN": (0, 60)}
 
 
-def estaciones(ahora, pausa=0.5, tope=420):
-    """El servidor del Cabildo corta si se le piden muchas cosas seguidas: vamos despacio."""
+class Cabildo:
+    """Una sola conexión para todas las lecturas: el servidor corta a quien abre muchas."""
+
+    def __init__(self):
+        self.con = None
+
+    def leer(self, ruta):
+        for intento in (0, 1):
+            try:
+                self.con = self.con or http.client.HTTPSConnection("datos.tenerife.es", timeout=15)
+                self.con.request("GET", "/api/meteo/latest" + ruta, headers={"User-Agent": "tiempo-tenerife/1.0"})
+                return json.loads(self.con.getresponse().read())
+            except (OSError, http.client.HTTPException):
+                self.cerrar()
+                if intento:
+                    raise
+                time.sleep(2)
+
+    def cerrar(self):
+        if self.con:
+            self.con.close()
+        self.con = None
+
+
+def estaciones(ahora, pausa=0.35, tope=420):
+    """Vamos despacio y de más alta a más baja: si algo falla, que no sea la montaña."""
+    cabildo = Cabildo()
     fichas = json.loads((RAIZ / "scripts" / "estaciones.json").read_text())
     desde, hasta = (ahora - dt.timedelta(days=1)).date(), ahora.date() + dt.timedelta(days=1)
     empieza, salida, fallos = time.time(), [], 0
@@ -166,9 +191,9 @@ def estaciones(ahora, pausa=0.5, tope=420):
         for alias, sensor in f["sensores"].items():
             if time.time() - empieza > tope or fallos > 12:
                 break
-            url = f"{CABILDO}/readings/station/{f['id']}/sensor/{sensor}/from/{desde}/to/{hasta}/1"
+            ruta = f"/readings/station/{f['id']}/sensor/{sensor}/from/{desde}/to/{hasta}/1"
             try:
-                bruto = json.loads(bajar(url, 20, 1))["readings"]["sensors"][0]["values"]
+                bruto = cabildo.leer(ruta)["readings"]["sensors"][0]["values"]
                 lo, hi = LIMITES[alias]
                 valores[alias] = [
                     (dt.datetime.fromisoformat(v["observation_date"]).replace(tzinfo=UTC), float(v["observation_value"]))
