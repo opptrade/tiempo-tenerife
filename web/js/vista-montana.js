@@ -28,7 +28,7 @@ function calcular(alt) {
   let s = M.serie(runs, alt, cal);
   if (medida) {
     const ref = M.serie(runs, 2390, cal).find(h => Math.abs(h.time - medida.time) <= 1800);
-    s = M.anclar(s, { ...medida, base: ref }, ahora(), alt, cal?.memoria ?? 5);
+    s = M.anclar(s, { ...medida, base: ref }, ahora(), alt, cal?.memoria ?? 8);
   }
   return (series[alt] = s);
 }
@@ -37,13 +37,13 @@ export async function montana(raiz, lugares) {
   const sitios = lugares.filter(l => l.zona === 'montana').sort((a, b) => a.alt - b.alt);
   let lugar = sitios.find(l => l.id === D.preferencia('cota', 'pico')) ?? sitios.at(-1);
   if (!estado) raiz.innerHTML = `<div class="escena vacia"></div>${cargando}`;
-  const [alt, torres, iz, bol, av, cal, perfil, ai, th] = await Promise.allSettled([
-    D.altura(), D.observatorio(), D.publicado('izana'), D.publicado('boletin', 30), D.publicado('avisos'), D.fijo('calibracion.json'), D.fijo('perfil.json'), D.aire({ id: 'cumbre', lat: LAT, lon: LON }), D.publicado('teide'),
-  ]);
-  const v = r => (r.status === 'fulfilled' ? r.value : null);
-  if (!v(alt) || !v(perfil)) { raiz.innerHTML = fallo('No se ha podido bajar la previsión de montaña. Comprueba la conexión.'); return; }
+  const extra = D.sinEsperar([D.observatorio(), D.publicado('izana'), D.publicado('boletin', 30), D.publicado('avisos'), D.aire({ id: 'cumbre', lat: LAT, lon: LON }), D.publicado('teide')],
+    () => { if (raiz.isConnected && sel === 0 && !document.querySelector('dialog[open]')) { const y = scrollY; montana(raiz, lugares).then(() => scrollTo(0, y)); } });
+  const [alt, cal, perfil] = await Promise.all([D.altura(), D.fijo('calibracion.json'), D.fijo('perfil.json')].map(p => p.catch(() => null)));
+  if (!alt || !perfil) { raiz.innerHTML = fallo('No se ha podido bajar la previsión de montaña. Comprueba la conexión.'); return; }
+  const [torres, iz, bol, av, ai, th] = await extra;
   series = {};
-  estado = { runs: v(alt).datos, bajado: v(alt).bajado / 1000, viejo: v(alt).viejo, torres: v(torres)?.datos, izana: v(iz)?.datos, bol: v(bol)?.datos, avisos: v(av)?.datos, cal: v(cal), perfil: v(perfil), aire: v(ai)?.datos, teide: v(th)?.datos };
+  estado = { runs: alt.datos, bajado: alt.bajado / 1000, viejo: alt.viejo, torres: torres?.datos, izana: iz?.datos, bol: bol?.datos, avisos: av?.datos, cal, perfil, aire: ai?.datos, teide: th?.datos };
   estado.medida = medidaActual(estado.torres, estado.izana);
   const base = calcular(lugar.alt);
   const horas = base.filter(h => h.time > ahora() - 1800).slice(0, 72);
@@ -128,7 +128,7 @@ function resumen(h, l) {
     <dl class="datos">
       <div><dt>Sensación</dt><dd>${grados(h.sensacion)}</dd></div>
       <div><dt>Viento</dt><dd>${kmh(h.viento)}<small> km/h</small> ${flecha(h.dir)}</dd><p>del ${rumboLargo(h.dir) || 'variable'}</p></div>
-      <div><dt>Rachas</dt><dd>${kmh(h.racha)}<small> km/h</small></dd></div>
+      <div><dt>Rachas</dt><dd>${kmh(h.racha)}<small> km/h</small></dd>${ok(h.racha) && ok(estado.cal?.margenRacha) ? `<p>con margen, ${kmh(h.racha + estado.cal.margenRacha)}</p>` : ''}</div>
       <div><dt>Precipitación</dt><dd class="texto">${lluvia}</dd><p>${h.votosLluvia} de ${h.modelos} modelos</p></div>
       <div><dt>Humedad</dt><dd>${ok(h.rh) ? Math.round(h.rh) : '–'}<small> %</small></dd></div>
       <div><dt>Isoterma 0 °C</dt><dd>${h.cero ? miles(Math.round(h.cero / 50) * 50) : '–'}<small> m</small></dd></div>
@@ -303,5 +303,5 @@ function abrirCamara(b) {
 function fiabilidad() {
   const e = estado.cal?.prueba;
   const cuerpo = e ? `<p>${esc(e.texto)}</p><table class="prueba"><thead><tr><th>Error medio en Izaña</th><th>Esta app</th><th>${esc(e.rival)}</th></tr></thead><tbody>${e.filas.map(f => `<tr><td>${esc(f[0])}</td><td><b>${esc(f[1])}</b></td><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table><p class="nota">${esc(e.nota)}</p>` : '';
-  return tarjeta('Hasta qué punto fiarse', cuerpo + `<p class="nota">Previsión: ${estado.runs.map(r => D.MODELOS[r.model]).join(', ')}, vía Open-Meteo. Descargada ${hace(estado.bajado)}${estado.viejo ? ' (sin conexión ahora)' : ''}.</p>`);
+  return tarjeta('Hasta qué punto fiarse', cuerpo + `<p class="nota">Más arriba, entre 3.000 y 3.700 m, la temperatura se desvió medio grado de media frente a 58 globos sonda lanzados desde Güímar (20/11 al 18/12), y el viento unos 5 km/h.</p><p class="nota">Previsión: ${estado.runs.map(r => D.MODELOS[r.model]).join(', ')}, vía Open-Meteo. Descargada ${hace(estado.bajado)}${estado.viejo ? ' (sin conexión ahora)' : ''}.</p>`);
 }

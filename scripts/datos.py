@@ -451,7 +451,32 @@ def conservar(nombre):
     return True
 
 
-TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "teide": teide, "harmonie": harmonie, "estaciones": estaciones}
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+
+
+def urls_altura():
+    """Las mismas peticiones que hace la app en web/js/datos.js (urlsAltura)."""
+    fuente = (RAIZ / "web" / "js" / "datos.js").read_text()
+    modelos = re.findall(r"'(\w+)'", re.search(r"EN_ALTURA = \[(.*?)\]", fuente)[1])
+    v = [f"{n}_{p}hPa" for p in (925, 850, 800, 700, 600, 500)
+         for n in ("temperature", "geopotential_height", "wind_speed", "wind_direction", "relative_humidity")]
+    v += [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500, 400, 300)] + ["precipitation", "weather_code"]
+    nubes = [f"cloud_cover_{p}hPa" for p in (925, 900, 850, 800, 700, 600, 500)]
+    fin = "wind_speed_unit=ms&timeformat=unixtime&forecast_days=7"
+    return (f"{OPEN_METEO}?latitude=28.27&longitude=-16.6&hourly={','.join(v)}&models={','.join(modelos)}&{fin}",
+            f"{OPEN_METEO}?latitude=28.52&longitude=-16.6&hourly={','.join(nubes)}&models={','.join(modelos)}&{fin}",
+            f"{OPEN_METEO}?latitude=28.309&longitude=-16.499&elevation=2371&hourly=temperature_2m&models=icon_global&{fin}")
+
+
+def altura(ahora):
+    """Copia de reserva de la previsión de montaña. Una vez por hora, para no abusar de Open-Meteo."""
+    d = previo("altura.json")
+    if not d or ahora - dt.datetime.fromisoformat(d["hora"]) > dt.timedelta(minutes=50):
+        d = {"hora": iso(ahora), "partes": [json.loads(bajar(u, 60, 4)) for u in urls_altura()]}
+    guardar("altura.json", d)
+
+
+TAREAS = {"izana": izana, "avisos": avisos, "boletin": boletin, "teide": teide, "altura": altura, "harmonie": harmonie, "estaciones": estaciones}
 
 
 def main(argumentos):

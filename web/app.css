@@ -152,7 +152,7 @@ table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 th { text-align: left; font-size: .8125rem; font-weight: 500; color: var(--tinta2); }
 td, thead th { padding: 6px 8px 6px 0; }
 .parte table { margin-bottom: 12px; } .parte td:not(:first-child) { font-weight: 600; }
-.prueba td, .prueba th { border-top: .5px solid var(--raya); } .prueba thead th { border: 0; }
+.prueba td, .prueba th { border-top: .5px solid var(--raya); } .prueba thead th { border: 0; } .prueba td { white-space: nowrap; }
 
 .camaras { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .camaras button { flex: none; width: 216px; text-align: left; scroll-snap-align: center; }

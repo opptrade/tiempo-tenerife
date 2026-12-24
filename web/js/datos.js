@@ -23,13 +23,18 @@ function escribir(clave, valor) {
   }
 }
 
+const pausa = ms => new Promise(r => { setTimeout(r, ms); });
 async function pedir(url, espera = 25000) {
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), espera);
   try {
-    const r = await fetch(url, { signal: corte.signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return await r.json();
+    for (let i = 0; ; i++) {
+      const r = await fetch(url, { signal: corte.signal });
+      if (r.ok) return await r.json();
+      // Open-Meteo limita las llamadas a la vez: se espera un poco y se repite.
+      if (r.status !== 429 || i === 3) throw new Error(`HTTP ${r.status}`);
+      await pausa(400 * 2 ** i + Math.random() * 300);
+    }
   } finally { clearTimeout(reloj); }
 }
 
@@ -40,7 +45,7 @@ async function conCopia(clave, minutos, traer) {
   if (enCurso.has(clave)) return enCurso.get(clave);
   const p = (async () => {
     try {
-      const nuevo = { datos: await traer(), bajado: Date.now() };
+      const r = await traer(), nuevo = r?.bajado ? r : { datos: r, bajado: Date.now() };
       escribir(clave, nuevo);
       return { ...nuevo, viejo: false };
     } catch (error) {
@@ -50,6 +55,15 @@ async function conCopia(clave, minutos, traer) {
   })();
   enCurso.set(clave, p);
   return p;
+}
+
+// Lo secundario no hace esperar a la pantalla: si tarda, se pinta sin ello y `alLlegar` avisa después.
+export async function sinEsperar(promesas, alLlegar, tope = 2500) {
+  let tarde = false;
+  const reloj = new Promise(r => { setTimeout(r, tope); }), todas = promesas.map(p => Promise.resolve(p).catch(() => null));
+  const listas = await Promise.all(todas.map(p => Promise.race([p, reloj.then(() => { tarde = true; return undefined; })])));
+  if (listas.includes(undefined) && tarde) Promise.all(todas).then(r => { if (r.some((v, i) => v && listas[i] === undefined)) alLlegar(); });
+  return listas.map(v => v ?? null);
 }
 
 export const copiaLocal = clave => leer(clave);
@@ -76,17 +90,34 @@ export function separar(json, modelos) {
   }).filter(r => Object.keys(r.hourly).length > 1);
 }
 
-export function altura() {
+const urlsAltura = () => {
   const niveles = [925, 850, 800, 700, 600, 500];
   const v = niveles.flatMap(p => ['temperature', 'geopotential_height', 'wind_speed', 'wind_direction', 'relative_humidity'].map(n => `${n}_${p}hPa`));
   v.push(...[925, 900, 850, 800, 700, 600, 500, 400, 300].map(p => `cloud_cover_${p}hPa`), 'precipitation', 'weather_code');
-  const q = `latitude=28.27&longitude=-16.6&hourly=${v}&models=${EN_ALTURA}&wind_speed_unit=ms&timeformat=unixtime&forecast_days=7`;
-  // El mar de nubes se forma en la vertiente norte: sus nubes se miran allí, no sobre el Teide.
-  const n = `latitude=28.52&longitude=-16.6&hourly=${[925, 900, 850, 800, 700, 600, 500].map(p => `cloud_cover_${p}hPa`)}&models=${EN_ALTURA}&timeformat=unixtime&forecast_days=7`;
-  return conCopia('altura3', 30, async () => {
-    const [cumbre, norte] = await Promise.all([pedir(`${OM}?${q}`, 40000), pedir(`${OM}?${n}`, 40000).catch(() => null)]);
-    const nubes = norte ? separar(norte, EN_ALTURA) : [];
-    return separar(cumbre, EN_ALTURA).map(r => ({ ...r, norte: nubes.find(x => x.model === r.model)?.hourly }));
+  const fin = 'wind_speed_unit=ms&timeformat=unixtime&forecast_days=7';
+  return [
+    `${OM}?latitude=28.27&longitude=-16.6&hourly=${v}&models=${EN_ALTURA}&${fin}`,
+    // El mar de nubes se forma en la vertiente norte: sus nubes se miran allí, no sobre el Teide.
+    `${OM}?latitude=28.52&longitude=-16.6&hourly=${[925, 900, 850, 800, 700, 600, 500].map(p => `cloud_cover_${p}hPa`)}&models=${EN_ALTURA}&${fin}`,
+    // ICON "del suelo" en Izaña ve el calor del día y el frío de la noche que el aire libre no ve.
+    `${OM}?latitude=28.309&longitude=-16.499&elevation=2371&hourly=temperature_2m&models=icon_global&${fin}`,
+  ];
+};
+export function montar([cumbre, norte, izana]) {
+  const nubes = norte ? separar(norte, EN_ALTURA) : [];
+  return separar(cumbre, EN_ALTURA).map(r => ({ ...r, norte: nubes.find(x => x.model === r.model)?.hourly, suelo: r.model === 'icon_global' ? izana?.hourly.temperature_2m : undefined }));
+}
+// Previsión de montaña. Si Open-Meteo tarda o falla, vale la copia que el servidor renueva cada hora.
+export function altura() {
+  return conCopia('altura4', 30, async () => {
+    const [u, n, z] = urlsAltura();
+    const directa = Promise.all([pedir(u, 30000), pedir(n, 12000).catch(() => null), pedir(z, 12000).catch(() => null)]).then(montar);
+    const reserva = async () => {
+      const r = await pedir(`data/altura.json?t=${Math.floor(Date.now() / 300000)}`, 20000), bajado = Date.parse(r.hora);
+      if (Date.now() - bajado > 12 * 3600000) throw new Error('copia vieja');
+      return { datos: montar(r.partes), bajado };
+    };
+    return Promise.any([directa, Promise.race([pausa(4000), directa.then(() => pausa(60000), () => {})]).then(reserva)]);
   });
 }
 

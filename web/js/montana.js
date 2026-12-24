@@ -59,6 +59,17 @@ function nubes(hourly, i) {
 // Corrección aprendida con las medidas de Izaña. Pierde peso con la altitud: en el pico no hay medidas que la respalden.
 const pesoSuelo = z => Math.min(1, Math.max(0, (3400 - z) / (3400 - 2400)));
 
+const IZANA = 2371;
+
+// Grados que hay que sumar a la altitud de Izaña: media de dos caminos, el aire libre y el suelo de ICON, cada uno con su error medio por hora.
+function correccionTemp(runs, i, cal, horaUTC) {
+  const a = cal?.temp?.[horaUTC];
+  if (!ok(a)) return 0;
+  const suelo = runs.find(r => r.suelo)?.suelo?.[i], b = cal.tempIcon?.[horaUTC];
+  const libre = median(runs.map(r => interpola(columna(r.hourly, i), IZANA, 't')));
+  return ok(suelo) && ok(b) && ok(libre) ? (a + suelo + b - libre) / 2 : a;
+}
+
 export function enAltitud(runs, i, z, cal, horaUTC) {
   const filas = [];
   for (const { model, hourly } of runs) {
@@ -81,7 +92,7 @@ export function enAltitud(runs, i, z, cal, horaUTC) {
   if (!filas.length) return null;
   const c = k => filas.map(f => f[k]);
   const s = pesoSuelo(z);
-  const dT = (cal?.temp?.[horaUTC] ?? 0) * s;
+  const dT = s ? correccionTemp(runs, i, cal, horaUTC) * s : 0;
   const a = 1 + ((cal?.viento?.b ?? 1) - 1) * s, a0 = (cal?.viento?.a ?? 0) * s;
   const ajV = v => (ok(v) ? Math.max(0, a0 + a * v) : null);
   const temp = median(c('t')) + dT;

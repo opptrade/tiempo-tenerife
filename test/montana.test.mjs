@@ -37,6 +37,11 @@ test('la corrección de Izaña se apaga con la altitud', () => {
   const cal = { temp: Array(24).fill(2), viento: { a: 0, b: 1 } }, sin = z => M.enAltitud([modelo()], 0, z, null, 12).temp, con = z => M.enAltitud([modelo()], 0, z, cal, 12).temp;
   cerca(con(2300) - sin(2300), 2); cerca(con(2900) - sin(2900), 1); cerca(con(3715) - sin(3715), 0);
 });
+test('mezcla el aire libre con el suelo de ICON en Izaña', () => {
+  const r = modelo(), cal = { temp: Array(24).fill(-2), tempIcon: Array(24).fill(0) }, libre = M.enAltitud([r], 0, 2371, null, 12).temp;
+  r.suelo = Array(24).fill(libre + 1);
+  cerca(M.enAltitud([r], 0, 2371, cal, 12).temp - libre, -0.5);
+});
 test('las medidas mandan al principio y pierden peso después', () => {
   const s = M.serie([modelo()], 2371, null), base = s[0];
   const r = M.anclar(s, { time: T0, temp: base.temp + 3, viento: base.viento, base }, T0, 2371, 5);

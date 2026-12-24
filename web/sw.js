@@ -1,5 +1,5 @@
 // Guarda la app para abrirla sin cobertura. Primero la red; si no hay, la copia.
-const CAJA = 'app-v1';
+const CAJA = 'app-v2';
 const BASE = ['./', 'app.css', 'lugares.json', 'perfil.json', 'calibracion.json', 'vendor/leaflet.js', 'vendor/leaflet.css', 'img/relieve-tf.webp', 'img/relieve-can.webp', 'img/costa.svg',
   ...['app', 'astro', 'datos', 'escena', 'meteo', 'montana', 'ui', 'vista-estaciones', 'vista-isla', 'vista-mapa', 'vista-montana', 'vista-nieve'].map(n => `js/${n}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CAJA).then(c => c.addAll(BASE))); });
