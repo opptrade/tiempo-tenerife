@@ -33,7 +33,7 @@ La corrección y la prueba con datos que no se usaron para calcularla están en 
 
 ## Funcionamiento
 
-La web es estática y no lleva compilación. `.github/workflows/datos.yml` baja cada 20 minutos lo que el navegador no puede pedir (`scripts/datos.py`) y publica en GitHub Pages. El resto lo pide el teléfono directamente. Cada fuente que falla conserva su última copia con su hora.
+La web es estática y no lleva compilación. `.github/workflows/datos.yml` baja cada 20 minutos lo que el navegador no puede pedir (`scripts/datos.py`) y publica en GitHub Pages. El resto lo pide el teléfono directamente. Si GitHub no arranca la tarea programada, `relevo.yml` la relanza. Cada fuente que falla conserva su última copia con su hora.
 
 ```
 npm test                                  # pruebas

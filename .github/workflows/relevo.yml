@@ -1,0 +1,30 @@
+# Respaldo de la tarea programada. En repositorios nuevos GitHub puede tardar en arrancarla o saltársela:
+# mientras no haya habido ninguna ejecución programada en 2 horas, esto relanza la descarga a los 20 minutos.
+# En cuanto la programada funciona, el relevo se para solo. Para apagarlo: desactivar este workflow en Actions.
+name: Relevo
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: relevo
+  cancel-in-progress: true
+jobs:
+  esperar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Esperar y relanzar si la tarea programada no llega
+        run: |
+          programadas() {
+            gh api -X GET "repos/$REPO/actions/workflows/datos.yml/runs" -f event=schedule -f "created=>$(date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ)" --jq .total_count
+          }
+          n=$(programadas); echo "programadas en 2 h: $n"
+          [ "$n" -gt 0 ] && exit 0
+          sleep 1200
+          n=$(programadas)
+          [ "$n" -gt 0 ] && exit 0
+          gh api -X POST "repos/$REPO/actions/workflows/datos.yml/dispatches" -f ref=main
