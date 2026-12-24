@@ -22,6 +22,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; background: var(--fondo); }
+/* En la app instalada, iOS mide la pantalla sin la barra de estado y el menú queda alto: así vuelve a medirla entera. */
+@media (display-mode: standalone) { html { min-height: calc(100% + env(safe-area-inset-top)); } }
 body { margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fondo); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 h1, h2, h3, p, dl, dd, ul, table { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -61,8 +63,8 @@ nav a[aria-current] svg { fill: color-mix(in srgb, currentColor 18%, transparent
 .cota text, .lado { font-size: 12px; font-weight: 600; fill: #fff; paint-order: stroke; stroke: rgba(10, 20, 30, .5); stroke-width: 2.4px; }
 .lado { font-weight: 500; opacity: .85; }
 
-.mando { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 2px 2px; }
-.mando .play { width: 52px; height: 52px; background: var(--marca); color: var(--sobre-marca); }
+.montana .mando { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 2px 2px; }
+.montana .play { width: 52px; height: 52px; background: var(--marca); color: var(--sobre-marca); }
 .cuando { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 1.1875rem; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 0; background: none; touch-action: pan-y; cursor: pointer; --p: 0%; }
 input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--marca) var(--p), var(--raya) var(--p)); }
