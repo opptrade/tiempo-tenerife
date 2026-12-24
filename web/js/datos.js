@@ -93,7 +93,7 @@ export function altura() {
 export function superficie(l) {
   const v = 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day';
   const q = `latitude=${l.lat}&longitude=${l.lon}&elevation=${l.alt}&hourly=${v}&models=${EN_SUPERFICIE}&wind_speed_unit=ms&timeformat=unixtime&forecast_days=8`;
-  return conCopia('isla:' + l.id, 30, async () => separar(await pedir(`${OM}?${q}`), EN_SUPERFICIE));
+  return conCopia(`isla:${l.id}${l.id === 'aqui' ? l.lat + ',' + l.lon : ''}`, 30, async () => separar(await pedir(`${OM}?${q}`), EN_SUPERFICIE));
 }
 
 // Vistazo a todos los lugares con dos modelos, para la lista.
@@ -103,9 +103,11 @@ export function vistazo(lugares) {
   return conCopia('vistazo', 60, async () => (await pedir(`${OM}?${q}`)).map((d, i) => ({ id: lugares[i].id, hourly: d.hourly })));
 }
 
+export const altitud = async (lat, lon) => Math.round((await pedir(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`, 10000)).elevation[0]);
+
 export function aire(l) {
   const q = `latitude=${l.lat}&longitude=${l.lon}&hourly=dust,pm10,uv_index&timeformat=unixtime&forecast_days=5`;
-  return conCopia('aire:' + l.id, 90, async () => (await pedir(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}`)).hourly);
+  return conCopia(`aire:${l.id}${l.id === 'aqui' ? l.lat + ',' + l.lon : ''}`, 90, async () => (await pedir(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}`)).hourly);
 }
 
 export function mar(l) {

@@ -17,13 +17,13 @@ export function alturaSol(t, lat, lon) {
 // Orto y ocaso del día UTC que contiene t. En Canarias el día UTC y el local casi coinciden.
 export function ortoOcaso(t, lat, lon) {
   const ini = Math.floor(t / 86400) * 86400;
-  const f = x => alturaSol(x, lat, lon) + 0.833;
-  const busca = (a, b) => {
+  const busca = (a, b, borde = 0.833) => {
+    const f = x => alturaSol(x, lat, lon) + borde;
     for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (f(a) * f(m) <= 0) b = m; else a = m; }
     return (a + b) / 2;
   };
   const medio = ini + 43200 - lon * 240;
-  return { orto: busca(medio - 43200, medio), ocaso: busca(medio, medio + 43200) };
+  return { orto: busca(medio - 43200, medio), ocaso: busca(medio, medio + 43200), alba: busca(medio - 43200, medio, 6), noche: busca(medio, medio + 43200, 6) };
 }
 
 const FASES = ['Luna nueva', 'Luna creciente', 'Cuarto creciente', 'Gibosa creciente', 'Luna llena', 'Gibosa menguante', 'Cuarto menguante', 'Luna menguante'];

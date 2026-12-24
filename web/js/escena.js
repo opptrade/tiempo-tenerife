@@ -17,7 +17,7 @@ function cielo(sol, gris) {
   if (i < 0) i = CIELOS.length - 1;
   const b = CIELOS[i], a = CIELOS[Math.max(0, i - 1)], k = i && b[0] !== a[0] ? Math.max(0, (sol - a[0]) / (b[0] - a[0])) : 0;
   const luz = Math.max(0, Math.min(1, (sol + 8) / 20)), nublado = mezcla([22, 30, 42], [150, 166, 180], luz);
-  return [1, 2, 3].map(n => mezcla(mezcla(a[n], b[n], Math.min(1, k)), nublado, gris * 0.75));
+  return [1, 2, 3].map(n => mezcla(mezcla(a[n], b[n], Math.min(1, k)), nublado, gris * 0.85));
 }
 
 const azar = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -36,7 +36,7 @@ export function escena(perfil, h, marcas, elegida, sol) {
   // Solo los 24 km centrales: con la isla entera el Teide parecería una aguja.
   const x = i => (i - 45) / 145 * W;
   const tapado = ok(h.nubesEncima) ? h.nubesEncima / 100 : 0;
-  const [a, b, c] = cielo(sol, tapado * 0.8);
+  const [a, b, c] = cielo(sol, tapado);
   const luz = Math.max(0, Math.min(1, (sol + 6) / 16));
   const roca = mezcla([20, 25, 33], [92, 74, 62], luz), roca2 = mezcla([13, 18, 25], [56, 62, 52], luz);
   const nube = rgb(mezcla([86, 100, 122], [250, 251, 252], luz));
@@ -70,7 +70,7 @@ export function escena(perfil, h, marcas, elegida, sol) {
     <linearGradient id="roca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(roca)}"/><stop offset=".62" stop-color="${rgb(roca2)}"/></linearGradient>
     <filter id="difuso" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
     ${h.sueloNieve ? `<clipPath id="sobreNieve"><rect x="-30" y="0" width="${W + 60}" height="${y(h.sueloNieve)}"/></clipPath>` : ''}</defs>
-    <rect width="${W}" height="${H}" fill="url(#cielo)"/>${astro}<g filter="url(#difuso)" fill="${nube}">${altas}</g>
+    <rect y="-120" width="${W}" height="121" fill="${rgb(a)}"/><rect width="${W}" height="${H}" fill="url(#cielo)"/>${astro}<g filter="url(#difuso)" fill="${nube}">${altas}</g>
     <path d="${tierra}" fill="url(#roca)"/>${nieveSuelo}<g filter="url(#difuso)" fill="${nube}">${capas}</g>${niebla}${lluvia}${cero}${puntos}
     <text x="12" y="${H - 6}" class="lado">Norte</text><text x="${W - 12}" y="${H - 6}" text-anchor="end" class="lado">Sur</text></svg>`;
 }

@@ -77,7 +77,7 @@ export async function montana(raiz, lugares) {
       const k = marcas.findIndex(m => m.id === (izq ? 'pico-viejo' : 'canadas'));
       marcas[k] = { ...marcas[k], id: lugar.id, nombre: lugar.nombre, alt: lugar.alt, temp: h.temp, viento: h.viento, i: izq ? P.pico - 5 : 118 };
     }
-    $('#escena').innerHTML = escena(P, h, marcas, lugar.alt, alturaSol(t, LAT, LON));
+    $('#escena').innerHTML = escena(P, { ...h, sueloNieve: estado.izana?.serie?.at(-1)?.nieve ? 2300 : null }, marcas, lugar.alt, alturaSol(t, LAT, LON));
     $('#cuando').textContent = sel === 0 ? `Ahora, ${hora(t)}` : `${dia(t)}, ${hora(t)}`;
     $('#volver').hidden = sel === 0;
     $('#hora').style.setProperty('--p', `${sel / (horas.length - 1) * 100}%`);
@@ -142,7 +142,7 @@ export function calimaHTML(a) {
   if (!a) return '';
   const s = a.time.map((t, i) => ({ t, v: a.dust[i] })).filter(x => x.t > ahora() - 1800 && x.t < ahora() + 72 * 3600 && ok(x.v)), pico = s.reduce((m, x) => (x.v > m.v ? x : m), { v: 0 });
   if (pico.v < 50) return '';
-  const ini = s.find(x => x.v >= 50), yaEsta = s[0].v >= 50, fin = s.slice(s.indexOf(ini)).find(x => x.v < 50);
+  const ini = s.find(x => x.v >= 50), yaEsta = s[0].v >= 50, fin = s.slice(s.indexOf(pico)).find(x => x.v < 50);
   return `<div class="aviso calima"><b>${calima(pico.v)} ${yaEsta ? 'ahora' : `desde ${dia(ini.t).toLowerCase()} a las ${hora(ini.t)}`}</b><small>Máximo de ${Math.round(pico.v / 10) * 10} µg/m³ de polvo ${dia(pico.t).toLowerCase()} a las ${hora(pico.t)}${fin ? `. Se va notando menos ${dia(fin.t, false).toLowerCase().replace(/^(?!hoy|mañana)/, 'el ')}` : ''}. Modelo CAMS de Copernicus, no es un aviso oficial.</small></div>`;
 }
 function acuerdo(dt, dv) {
@@ -151,13 +151,17 @@ function acuerdo(dt, dv) {
   return '<b class="mal">Modelos en desacuerdo.</b>';
 }
 
+// Columnas de una hora. Con `ahora`, la primera es la hora actual.
+function tira(hs, desdeAhora) {
+  return `<div class="tira">${hs.map((h, i) => `${desdeAhora && i && h2(h.time) === '00' ? `<div class="salto">${dia(h.time, true)}</div>` : ''}
+      <div class="h"><span>${i || !desdeAhora ? h2(h.time) : 'Ahora'}</span>${icono(h.cielo, esDeDia(h.time), 30)}<b>${grados(h.temp)}</b><em>${grados(h.sensacion)}</em>
+      <span class="vi">${flecha(h.dir, 12)}${kmh(h.viento)}</span><span class="ra r${Math.min(4, Math.floor((h.racha ?? 0) * 3.6 / 25))}">${kmh(h.racha)}</span>
+      <span class="ll">${h.nieve > 0.05 ? deci(h.nieve) + ' cm' : h.precip >= 0.1 ? mm(h.precip) + ' mm' : ''}</span></div>`).join('')}</div>`;
+}
 function detalle(hs, l) {
   const dos = hs.slice(0, 48), t = dos.map(h => h.time);
   const hayNieve = dos.some(h => h.nieve > 0.05);
-  return tarjeta('Hora a hora', `<div class="tira">${dos.map((h, i) => `${i && h2(h.time) === '00' ? `<div class="salto">${dia(h.time, true)}</div>` : ''}
-      <div class="h"><span>${i ? h2(h.time) : 'Ahora'}</span>${icono(h.cielo, esDeDia(h.time), 30)}<b>${grados(h.temp)}</b><em>${grados(h.sensacion)}</em>
-      <span class="vi">${flecha(h.dir, 12)}${kmh(h.viento)}</span><span class="ra r${Math.min(4, Math.floor((h.racha ?? 0) * 3.6 / 25))}">${kmh(h.racha)}</span>
-      <span class="ll">${h.nieve > 0.05 ? deci(h.nieve) + ' cm' : h.precip >= 0.1 ? mm(h.precip) + ' mm' : ''}</span></div>`).join('')}</div>
+  return tarjeta('Hora a hora', `${tira(dos, true)}
       <p class="nota">Cada columna: temperatura, sensación, viento medio y rachas en km/h${hayNieve ? ', y lluvia o nieve' : ''}.</p>`, { extra: `${l.nombre}, ${miles(l.alt)} m` })
     + ventanasHTML(hs, l) + dias(hs, l)
     + tarjeta('Viento, 48 h', grafica({ t, uni: 'km/h', series: [{ nombre: 'Rachas', v: dos.map(h => h.racha * 3.6), clase: 's2' }, { nombre: 'Viento medio', v: dos.map(h => h.viento * 3.6), clase: 's1' }], min: 0 }), { extra: 'km/h' })
@@ -188,9 +192,9 @@ function dias(hs) {
     const pr = x.reduce((s, h) => s + (h.precip ?? 0), 0), ni = x.reduce((s, h) => s + (h.nieve ?? 0), 0);
     const main = pr >= 0.5 ? x.filter(h => h.precip >= 0.1).sort((m, n) => n.precip - m.precip)[0]?.cielo : Object.keys(c).sort((m, n) => c[n] - c[m])[0];
     const dif = Math.max(...x.map(h => (h.rangoViento ? h.rangoViento[1] - h.rangoViento[0] : 0))) * 3.6;
-    return `<div class="d"><b>${dia(x[0].time, true)}</b>${icono(main, true, 28)}<span class="pr">${ni >= 0.1 ? `${deci(ni)} cm` : pr >= 0.1 ? `${mm(pr)} mm` : ''}</span>
-      <span class="mi">${grados(a)}</span><i class="barra-t"><i style="left:${p(a)}%;right:${100 - p(b)}%"></i></i><span class="ma">${grados(b)}</span><span class="ra r${Math.min(4, Math.floor(r * 3.6 / 25))}" title="Racha máxima">${kmh(r)}</span></div>`;
-  }).join('')}</div><p class="nota">El último número es la racha máxima en km/h. A partir del quinto día la previsión es solo orientativa.</p>`);
+    return `<details><summary class="d"><b>${dia(x[0].time, true)}</b>${icono(main, true, 28)}<span class="pr">${ni >= 0.1 ? `${deci(ni)} cm` : pr >= 0.1 ? `${mm(pr)} mm` : ''}</span>
+      <span class="mi">${grados(a)}</span><i class="barra-t"><i style="left:${p(a)}%;right:${100 - p(b)}%"></i></i><span class="ma">${grados(b)}</span><span class="ra r${Math.min(4, Math.floor(r * 3.6 / 25))}" title="Racha máxima">${kmh(r)}</span></summary>${tira(x)}</details>`;
+  }).join('')}</div><p class="nota">Toca un día para verlo por horas. El último número es la racha máxima en km/h. A partir del quinto día la previsión es solo orientativa.</p>`);
 }
 
 function cieloNocturno(hs) {
@@ -203,7 +207,7 @@ function cieloNocturno(hs) {
     noches.push(`<li><b>${noches.length ? dia(ocaso) : 'Esta noche'}</b><span>${nub < 55 && polvo >= 50 ? 'Sin muchas nubes, pero con calima' : nub < 20 ? 'Cielo limpio' : nub < 55 ? 'Con nubes a ratos' : 'Tapado'}</span><small>${lu.nombre}, ${Math.round(lu.iluminada * 100)} % iluminada. Viento de hasta ${kmh(Math.max(...x.map(h => h.viento)))} km/h</small></li>`);
   }
   const s = ortoOcaso(ahora(), LAT, LON);
-  return tarjeta('Sol y noche', `<div class="sol"><span>Amanece <b>${hora(s.orto)}</b></span><span>Anochece <b>${hora(s.ocaso)}</b></span></div><ul class="ventanas">${noches.join('')}</ul>`);
+  return tarjeta('Sol y noche', `<div class="sol"><span>Amanece <b>${hora(s.orto)}</b></span><span>Anochece <b>${hora(s.ocaso)}</b></span></div><p class="nota">Primera luz a las ${hora(s.alba)} y última a las ${hora(s.noche)}.</p><ul class="ventanas">${noches.join('')}</ul>`);
 }
 
 function medidoHTML() {

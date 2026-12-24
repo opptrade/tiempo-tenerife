@@ -19,7 +19,8 @@ export function estacionCercana(l, lista) {
 
 export async function isla(raiz, lugares) {
   const sitios = lugares.filter(l => l.zona !== 'montana');
-  let l = sitios.find(x => x.id === D.preferencia('lugar', 'la-laguna')) ?? sitios[0];
+  const elegido = D.preferencia('lugar', 'la-laguna');
+  let l = (elegido === 'aqui' && D.preferencia('aqui', null)) || sitios.find(x => x.id === elegido) || sitios[0];
   raiz.innerHTML = `<button class="selector" id="elegir"><span>${l.nombre}</span><small>${miles(l.alt)} m, cambiar de lugar</small></button><div id="cuerpo">${cargando}</div>`;
   const pintar = async () => {
     $('#elegir').innerHTML = `<span>${l.nombre}</span><small>${miles(l.alt)} m, cambiar de lugar</small>`;
@@ -31,7 +32,7 @@ export async function isla(raiz, lugares) {
     if (!sup) { $('#cuerpo').innerHTML = fallo(`No se ha podido bajar la previsión de ${l.nombre}. Comprueba la conexión.`); return; }
     $('#cuerpo').innerHTML = cuerpo(l, sup, est?.datos, av?.datos, ai?.datos, ma?.datos, har?.datos);
   };
-  $('#elegir').onclick = () => elegir(sitios, l, async n => { l = n; D.recordar('lugar', n.id); await pintar(); });
+  $('#elegir').onclick = () => elegir(sitios, l, async n => { l = n; D.recordar('lugar', n.id); if (n.id === 'aqui') D.recordar('aqui', n); await pintar(); });
   await pintar();
 }
 
@@ -43,9 +44,10 @@ async function elegir(sitios, actual, alElegir) {
     const c = i >= 0 ? W.condition({ precip: h.precipitation[i], cloud: h.cloud_cover[i], temp: h.temperature_2m[i], fogVotes: +(h.weather_code[i] === 45), stormVotes: +(h.weather_code[i] >= 95), models: 1 }) : null;
     return `<button data-id="${s.id}"${s.id === actual.id ? ' aria-current="true"' : ''}><span>${s.nombre}<small>${miles(s.alt)} m</small></span>${c ? `${icono(c, alturaSol(ahora(), s.lat, s.lon) > -1, 28)}<b>${grados(h.temperature_2m[i])}</b>` : ''}</button>`;
   }).join('')}`).join('');
-  v.innerHTML = `<header><h2>Lugares</h2><button class="boton chico" data-cerrar>Cerrar</button></header><div class="lista">${lista(D.copiaLocal('vistazo')?.datos)}</div>`;
+  v.innerHTML = `<header><h2>Lugares</h2><button class="boton chico" data-cerrar>Cerrar</button></header><button class="boton aqui" data-aqui>Usar mi ubicación</button><p class="nota" id="aviso-aqui"></p><div class="lista">${lista(D.copiaLocal('vistazo')?.datos)}</div>`;
   v.onclick = e => {
     const b = e.target.closest('[data-id]');
+    if (e.target.closest('[data-aqui]')) { miSitio().then(n => { v.close(); alElegir(n); }, error => { $('#aviso-aqui', v).textContent = error.message; }); $('#aviso-aqui', v).textContent = 'Buscando dónde estás…'; return; }
     if (b) { v.close(); alElegir(sitios.find(s => s.id === b.dataset.id)); } else if (e.target === v || e.target.closest('[data-cerrar]')) v.close();
   };
   v.onclose = () => v.remove();
@@ -53,7 +55,21 @@ async function elegir(sitios, actual, alElegir) {
   D.vistazo(sitios).then(r => { if (v.open) $('.lista', v).innerHTML = lista(r.datos); }).catch(() => {});
 }
 
+// La posición se redondea a unos 100 m y solo se usa para pedir la previsión.
+async function miSitio() {
+  if (!navigator.geolocation) throw new Error('Este teléfono no da la ubicación.');
+  const p = await new Promise((bien, mal) => navigator.geolocation.getCurrentPosition(bien, mal, { timeout: 15000, maximumAge: 300000 }))
+    .catch(e => { throw new Error(e.code === 1 ? 'No hay permiso para usar la ubicación. Se cambia en Ajustes, Privacidad, Localización, Safari.' : 'No se ha podido encontrar tu posición. Prueba al aire libre.'); });
+  const lat = +p.coords.latitude.toFixed(3), lon = +p.coords.longitude.toFixed(3);
+  if (lat < 27.95 || lat > 28.65 || lon < -16.98 || lon > -16.05) throw new Error('Estás fuera de Tenerife, y la app solo cubre la isla.');
+  return { id: 'aqui', nombre: 'Mi ubicación', lat, lon, alt: await D.altitud(lat, lon).catch(() => Math.round(p.coords.altitude ?? 0)) };
+}
+
 const uvTexto = u => (u < 3 ? 'bajo' : u < 6 ? 'moderado' : u < 8 ? 'alto' : u < 11 ? 'muy alto' : 'extremo');
+
+function tira(hs, deDia, desdeAhora) {
+  return `<div class="tira">${hs.map((x, i) => `${desdeAhora && i && h2(x.time) === '00' ? `<div class="salto">${dia(x.time, true)}</div>` : ''}<div class="h"><span>${i || !desdeAhora ? h2(x.time) : 'Ahora'}</span>${icono(x.condition, deDia(x.time), 30)}<b>${grados(x.temp)}</b><span class="vi">${flecha(x.dir, 12)}${kmh(x.wind)}</span><span class="ll">${x.precip >= 0.1 ? mm(x.precip) + ' mm' : ''}</span></div>`).join('')}</div>`;
+}
 
 function cuerpo(l, sup, est, av, ai, ma, har) {
   const t0 = ahora(), e = estacionCercana(l, est?.estaciones);
@@ -78,8 +94,8 @@ function cuerpo(l, sup, est, av, ai, ma, har) {
       <div><dt>Humedad</dt><dd>${ok(h.humidity) ? Math.round(h.humidity) : '–'}<small> %</small></dd></div>${ok(uv) ? `<div><dt>UV máximo hoy</dt><dd>${Math.round(uv)}</dd><p>${uvTexto(Math.round(uv))}</p></div>` : ''}${ia >= 0 ? `<div><dt>Calima</dt><dd class="texto">${calima(ai.dust[ia]) ?? '–'}</dd><p>${ok(ai.dust[ia]) ? Math.round(ai.dust[ia]) + ' µg/m³ de polvo' : ''}</p></div>` : ''}</dl></div>
     ${avisosHTML(av, ZONAS_AVISO[l.id] ?? ZONAS_AVISO[l.zona])}${calimaHTML(ai)}
     ${e ? tarjeta('Medido cerca', `<div class="medidas"><div class="medida"><div><b>${e.nombre}</b><small>${miles(e.alt)} m, a ${deci(e.km)} km</small></div><span>${deci(e.temp)}°</span><span>${kmh(e.viento)} <small>km/h</small> ${flecha(e.dir, 12)}</span><span>${ok(e.lluvia24) ? mm(e.lluvia24) : '–'}<small> mm 24 h</small></span></div></div>`, { extra: hace(seg(e.t)) }) : ''}
-    ${tarjeta('Hora a hora', `<div class="tira">${dos.map((x, i) => `${i && h2(x.time) === '00' ? `<div class="salto">${dia(x.time, true)}</div>` : ''}<div class="h"><span>${i ? h2(x.time) : 'Ahora'}</span>${icono(x.condition, deDia(x.time), 30)}<b>${grados(x.temp)}</b><span class="vi">${flecha(x.dir, 12)}${kmh(x.wind)}</span><span class="ll">${x.precip >= 0.1 ? mm(x.precip) + ' mm' : ''}</span></div>`).join('')}</div>`)}
-    ${tarjeta('Próximos días', `<div class="dias">${dias.filter(d => d.complete || d.key === clave(t0)).slice(0, 8).map(d => `<div class="d"><b>${dia(d.hours[0].time, true)}</b>${icono(d.precip >= 0.5 && !['tormenta', 'nieve'].includes(d.condition) ? (d.precip > 12 ? 'lluvia-fuerte' : d.precip > 2 ? 'lluvia' : 'llovizna') : d.condition, true, 28)}<span class="pr">${d.precip >= 0.1 ? mm(d.precip) + ' mm' : ''}</span><span class="mi">${grados(d.min)}</span><i class="barra-t"><i style="left:${p(d.min)}%;right:${100 - p(d.max)}%"></i></i><span class="ma">${grados(d.max)}</span><span class="ra r${Math.min(4, Math.floor(d.gust * 3.6 / 25))}">${kmh(d.gust)}</span></div>`).join('')}</div><p class="nota">El último número es la racha máxima en km/h.</p>`)}
+    ${tarjeta('Hora a hora', `${tira(dos, deDia, true)}`)}
+    ${tarjeta('Próximos días', `<div class="dias">${dias.filter(d => d.complete || d.key === clave(t0)).slice(0, 8).map(d => `<details><summary class="d"><b>${dia(d.hours[0].time, true)}</b>${icono(d.precip >= 0.5 && !['tormenta', 'nieve'].includes(d.condition) ? (d.precip > 12 ? 'lluvia-fuerte' : d.precip > 2 ? 'lluvia' : 'llovizna') : d.condition, true, 28)}<span class="pr">${d.precip >= 0.1 ? mm(d.precip) + ' mm' : ''}</span><span class="mi">${grados(d.min)}</span><i class="barra-t"><i style="left:${p(d.min)}%;right:${100 - p(d.max)}%"></i></i><span class="ma">${grados(d.max)}</span><span class="ra r${Math.min(4, Math.floor(d.gust * 3.6 / 25))}">${kmh(d.gust)}</span></summary>${tira(d.hours, deDia)}</details>`).join('')}</div><p class="nota">Toca un día para verlo por horas. El último número es la racha máxima en km/h.</p>`)}
     ${dos.some(x => x.precip >= 0.1) ? tarjeta('Lluvia, 48 h', grafica({ t: dos.map(x => x.time), barras: true, min: 0, uni: 'mm', formato: v => deci(v), series: [{ nombre: 'Lluvia', v: dos.map(x => x.precip), clase: 's1' }] }), { extra: 'mm por hora' }) : ''}
     ${hp ? tarjeta('AEMET en alta resolución', `<dl class="datos tres"><div><dt>Racha máxima</dt><dd>${tramo(maxH('racha'), 10)}<small> km/h</small></dd></div><div><dt>Lluvia en 1 hora</dt><dd class="${maxH('lluvia') < 0.5 ? 'texto' : ''}">${maxH('lluvia') < 0.5 ? '&lt; 0,5 mm' : deci(maxH('lluvia')) + '<small> mm</small>'}</dd></div><div><dt>Temperatura</dt><dd>${grados(Math.min(...hi24.map(i => hp.temp[i])))} a ${grados(maxH('temp'))}</dd></div></dl><p class="nota">Modelo HARMONIE-AROME de 2,5 km, próximas 24 horas. AEMET lo publica por tramos, así que son valores aproximados. © AEMET.</p>`) : ''}
     ${im >= 0 ? mar(l, ma, im) : ''}
